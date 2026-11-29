@@ -10,6 +10,7 @@ From the Google requests audit (`fix/places-api-usage`, November 2026):
 - **Where:** `src/features/places/trip-places.tsx`, `src/app/_layout.tsx` (the query cache)
 - **What happens:** Google's answers are cached in memory only, so after a restart the first look
   at each side is a new nearby search (4 paid calls; 1,000 free a month, so about 250 searches).
+  Its answer names the photos anew, so they're downloaded (and paid for) again too.
 - **Fix:** keeping answers on the phone or the backend would save most of them, but Google's terms
   restrict storing Places content (place IDs are exempt). Check the terms before building it. A
   daily quota in Google Cloud caps the spend meanwhile.

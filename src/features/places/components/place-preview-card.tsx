@@ -396,9 +396,6 @@ function SavedTag({ mode }: { mode: PlaceMode }) {
 
 // The place's photos side by side; swipe for more. Only photos near the screen are loaded, so
 // photos nobody swipes to aren't requested (each one is a paid Google request).
-//
-// Each photo says its position, which with the place is what it's cached by (see
-// placePhotoSource): a photo already seen in the list or the details sheet isn't requested again.
 function PhotoRow({ photoNames, category }: { photoNames: string[]; category?: string }) {
   // One photo (or none: an icon for the kind of place) fills the card's width
   if (photoNames.length <= 1) {
@@ -420,13 +417,8 @@ function PhotoRow({ photoNames, category }: { photoNames: string[]; category?: s
       initialNumToRender={3}
       windowSize={2}
       contentContainerClassName="gap-2"
-      renderItem={({ item, index }) => (
-        <PlacePhoto
-          photoName={item}
-          index={index}
-          category={category}
-          className="h-28 w-40 rounded-2xl"
-        />
+      renderItem={({ item }) => (
+        <PlacePhoto photoName={item} category={category} className="h-28 w-40 rounded-2xl" />
       )}
     />
   );

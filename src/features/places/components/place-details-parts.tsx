@@ -35,14 +35,9 @@ export function PhotoStrip({ photoNames, category }: { photoNames: string[]; cat
       initialNumToRender={2}
       windowSize={2}
       contentContainerClassName="gap-2"
-      renderItem={({ item, index }) => (
+      renderItem={({ item }) => (
         <View style={{ width: photoWidth }}>
-          <PlacePhoto
-            photoName={item}
-            index={index}
-            category={category}
-            className="h-52 w-full rounded-2xl"
-          />
+          <PlacePhoto photoName={item} category={category} className="h-52 w-full rounded-2xl" />
         </View>
       )}
     />
