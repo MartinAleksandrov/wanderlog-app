@@ -3,7 +3,6 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { errorMessage } from '@/lib/error-message';
-import { formatDistance } from '@/lib/geo';
 import { APP_LOCALE } from '@/lib/locale';
 import { useNow } from '@/lib/use-now';
 import { cn } from '@/lib/utils';
@@ -45,6 +44,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { openStatus } from '../open-status';
 import { placeDetailsHref } from '../place-details-href';
 import type { PlaceMode } from '../place-modes';
+import { useWalkingDistance, walkLabel } from '../use-walking-distance';
 import { DirectionsButton } from './directions-button';
 import { OpenBadge } from './open-badge';
 import type { Pin } from './pin-layer';
@@ -54,8 +54,8 @@ type PlacePreviewCardProps = {
   pin: Pin;
   // Sights, sweet spots or restaurants: the card's colours, words and saved mark
   mode: PlaceMode;
-  // Metres from the phone, when it's in the city (see use-distance.ts)
-  distance?: number;
+  // Whether to say how far the walk is: the phone is in the city (see use-distance.ts)
+  showDistance: boolean;
   // Set while exploring another city: its places can't join the current trip, so the main
   // button offers to plan a trip there instead
   exploringCity?: string;
@@ -96,7 +96,7 @@ const CARD_BOTTOM = 40;
 export function PlacePreviewCard({
   pin,
   mode,
-  distance,
+  showDistance,
   exploringCity,
   onAdd,
   onRemove,
@@ -111,6 +111,9 @@ export function PlacePreviewCard({
   const fallbackPhotos = pin.photoName ? [pin.photoName] : [];
   const photoNames = place?.photoNames.length ? place.photoNames : fallbackPhotos;
   const swipe = useSwipeDownToClose(onClose, pin.key);
+  const walk = useWalkingDistance(
+    showDistance ? { coordinates: pin.coordinates, providerPlaceId: placeId } : null,
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -154,7 +157,7 @@ export function PlacePreviewCard({
                 <PlaceFacts
                   category={category}
                   place={place}
-                  distance={distance}
+                  distance={walk && walkLabel(walk)}
                   isLoading={details.isLoading}
                 />
                 {/* Pops in when the place is saved here, not when an already-saved one opens */}
@@ -305,7 +308,7 @@ function MainAction({
   onAdd,
   onRemove,
   onPlanTrip,
-}: Omit<PlacePreviewCardProps, 'onClose'>) {
+}: Omit<PlacePreviewCardProps, 'onClose' | 'showDistance'>) {
   if (pin.saved) {
     return (
       <Button variant="outline" className="flex-1" onPress={onRemove}>
@@ -351,7 +354,7 @@ function PlaceFacts({
 }: {
   category?: string;
   place?: SuggestedPlace;
-  distance?: number;
+  distance?: string;
   isLoading: boolean;
 }) {
   const now = useNow();
@@ -360,9 +363,7 @@ function PlaceFacts({
     <>
       {category ? <Text variant="muted">{category}</Text> : null}
       {place?.rating ? <RatingText rating={place.rating} ratingCount={place.ratingCount} /> : null}
-      {distance === undefined ? null : (
-        <Text className="text-sm font-medium">{formatDistance(distance)} away</Text>
-      )}
+      {distance === undefined ? null : <Text className="text-sm font-medium">{distance} away</Text>}
       {status ? <OpenBadge status={status} /> : null}
       {isLoading ? <ActivityIndicator size="small" /> : null}
     </>

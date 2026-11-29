@@ -10,6 +10,7 @@ import { Fragment } from 'react';
 import { View } from 'react-native';
 import { planCrawl, type Crawl, type CrawlSpot } from '../crawl';
 import type { PlaceMode } from '../place-modes';
+import { useWalkingDistance, walkLabel, type WalkDistance } from '../use-walking-distance';
 
 type CrawlCardProps = {
   // Sights, sweet spots or restaurants: the card's title, button and colours
@@ -26,6 +27,8 @@ type CrawlCardProps = {
 // it costs nothing). Shown once at least two saved places are close enough for one walk.
 export function CrawlCard({ mode, spots, start }: CrawlCardProps) {
   const crawl = planCrawl(spots, start);
+  // The walk to the first stop, as the cards below measure it
+  const toFirst = useWalkingDistance(start && crawl ? (crawl.stops[0] ?? null) : null);
   if (crawl === null) return null;
   const { stops } = crawl;
 
@@ -38,7 +41,7 @@ export function CrawlCard({ mode, spots, start }: CrawlCardProps) {
         <View className="flex-1 gap-0.5">
           <Text className="text-base font-semibold">{mode.crawl.title}</Text>
           <Text variant="muted" className="text-xs">
-            {summary(crawl)}
+            {summary(crawl, toFirst)}
           </Text>
         </View>
       </View>
@@ -81,12 +84,12 @@ export function CrawlCard({ mode, spots, start }: CrawlCardProps) {
 }
 
 // "4 stops · 1.2 km · ~15 min walk · first stop 350 m from you"
-function summary({ stops, walk, fromMe }: Crawl): string {
+function summary({ stops, walk }: Crawl, toFirst?: WalkDistance): string {
   const parts = [
     `${stops.length} stops`,
     formatDistance(walk.meters),
     `~${formatMinutes(Math.max(1, walk.minutes))} walk`,
   ];
-  if (fromMe !== undefined) parts.push(`first stop ${formatDistance(fromMe)} from you`);
+  if (toFirst) parts.push(`first stop ${walkLabel(toFirst)} from you`);
   return parts.join(' · ');
 }

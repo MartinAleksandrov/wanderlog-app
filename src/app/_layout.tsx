@@ -182,18 +182,21 @@ function RootNavigator() {
             name="trip/[tripId]/booking"
             options={{ presentation: 'modal', headerShown: true, title: 'Booking' }}
           />
-          {/* Slides up from the bottom: 60% of the screen first, drag up for the full height.
-            Sheets have no header; the screen draws its own title. */}
+          {/* Slides up from the bottom to 90% of the screen. One height on purpose: with a single
+            one, Android closes the sheet on a quick flick down. With two (60% and full) a flick
+            only shrank it, and closing took a long drag or a second swipe. Sheets have no
+            header; the screen draws its own title. */}
           <Stack.Screen
             name="place/[placeId]"
             options={{
               presentation: 'formSheet',
-              sheetAllowedDetents: [0.6, 1],
+              sheetAllowedDetents: [0.9],
               sheetGrabberVisible: true,
               sheetCornerRadius: 24,
             }}
           />
-          {/* The plan's "Add places" list, the same kind of sheet */}
+          {/* The plan's "Add places" list: a sheet too, 60% of the screen first, drag up for the
+            full height */}
           <Stack.Screen
             name="add-stops"
             options={{

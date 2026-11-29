@@ -2,3 +2,4 @@
 // never from files inside the folder.
 export { JournalScreen } from './journal-screen';
 export { TravelSection } from './travel-section';
+export { useStillWhileScrolling } from './use-still-while-scrolling';

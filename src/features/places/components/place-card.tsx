@@ -1,7 +1,6 @@
 import { PlacePhoto } from '@/components/place-photo';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { formatDistance } from '@/lib/geo';
 import { APP_LOCALE } from '@/lib/locale';
 import { cn } from '@/lib/utils';
 import type { PlaceHours } from '@convex/googlePlaces';
@@ -11,6 +10,7 @@ import { Pressable, View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 import type { OpenStatus } from '../open-status';
 import type { PlaceMode } from '../place-modes';
+import { useWalkingDistance, walkLabel } from '../use-walking-distance';
 import { OpenBadge } from './open-badge';
 import { SAVED_POP } from './saved-pop';
 
@@ -32,8 +32,8 @@ type PlaceCardProps = {
   // Sights, sweet spots or restaurants: the save button's colours and words
   mode: PlaceMode;
   isSaved: boolean;
-  // Metres from the phone, when it's in the city (see use-distance.ts)
-  distance?: number;
+  // Whether to say how far the walk is: the phone is in the city (see use-distance.ts)
+  showDistance: boolean;
   // "Open · closes 18:00", when its hours are known
   openStatus?: OpenStatus | null;
   onToggle: () => void;
@@ -54,11 +54,13 @@ export function PlaceCard({
   place,
   mode,
   isSaved,
-  distance,
+  showDistance,
   openStatus,
   onToggle,
   onPress,
 }: PlaceCardProps) {
+  // Asked for when the card is put on the list, near the screen, like its photo
+  const walk = useWalkingDistance(showDistance ? place : null);
   return (
     <View className={cn('overflow-hidden rounded-2xl border bg-card', mode.cardBorder)}>
       <Pressable
@@ -79,7 +81,7 @@ export function PlaceCard({
             {place.name}
           </Text>
           <KindAndRating place={place} />
-          <OpenAndDistance status={openStatus} distance={distance} />
+          <OpenAndDistance status={openStatus} distance={walk && walkLabel(walk)} />
         </View>
       </Pressable>
       <SaveButton
@@ -141,13 +143,13 @@ function KindAndRating({ place }: { place: PlaceInfo }) {
 }
 
 // "● Open · closes 18:00   350 m away" on one line, wrapping when the phone is narrow
-function OpenAndDistance({ status, distance }: { status?: OpenStatus | null; distance?: number }) {
+function OpenAndDistance({ status, distance }: { status?: OpenStatus | null; distance?: string }) {
   if (!status && distance === undefined) return null;
   return (
     <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
       {status ? <OpenBadge status={status} /> : null}
       {distance === undefined ? null : (
-        <Text className="text-sm font-semibold">{formatDistance(distance)} away</Text>
+        <Text className="text-sm font-semibold">{distance} away</Text>
       )}
     </View>
   );

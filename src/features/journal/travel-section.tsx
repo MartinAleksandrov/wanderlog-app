@@ -9,7 +9,7 @@ import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter } from 'expo-router';
 import { ChevronDownIcon } from 'lucide-react-native';
-import { useState } from 'react';
+import { useState, type RefObject } from 'react';
 import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { StarRating } from './components/star-rating';
@@ -31,7 +31,7 @@ const THUMB_WIDTH = 180;
 
 // The account tab's travel part: the globe of where the user has been, the counts, and their past
 // trips (folded away until tapped, so the tab stays short), each opening its journal page.
-export function TravelSection() {
+export function TravelSection({ stillUntil }: { stillUntil: RefObject<number> }) {
   const today = useToday();
   const pastTrips = useQuery(api.journal.pastTrips, { today });
   const { width } = useWindowDimensions();
@@ -51,6 +51,7 @@ export function TravelSection() {
         <VisitedGlobe
           countries={world.countries}
           home={world.cities[0]?.coordinates}
+          stillUntil={stillUntil}
           size={Math.min(width - 32, MAX_GLOBE_SIZE)}
           accessibilityLabel={
             countryNames.length === 0

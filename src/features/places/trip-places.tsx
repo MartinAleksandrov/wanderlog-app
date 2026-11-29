@@ -2,7 +2,7 @@ import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import type { SearchArea } from '@convex/googlePlaces';
 import type { PlaceKind } from '@convex/schema';
-import { skipToken, useQuery as useCachedQuery } from '@tanstack/react-query';
+import { queryOptions, skipToken, useQuery as useCachedQuery } from '@tanstack/react-query';
 import { useAction, useQuery } from 'convex/react';
 import { createContext, use, useState, type ReactNode } from 'react';
 import { cityArea } from './map-area';
@@ -30,6 +30,37 @@ export function SearchAreaProvider({ children }: { children: ReactNode }) {
   return <SearchAreaContext value={{ area, setArea }}>{children}</SearchAreaContext>;
 }
 
+// The cache key of one search: its scope, side and area
+function nearbyKey(area: SearchArea | null, scope: string | undefined, kind: PlaceKind) {
+  return [
+    'nearby-places',
+    scope,
+    kind,
+    area?.center.latitude,
+    area?.center.longitude,
+    area?.widthMeters,
+    area?.heightMeters,
+  ];
+}
+
+// One request for places and its cache key. Page 0 is the first search; "Show more" asks for the
+// further ones (see use-more-places.ts).
+export function useNearbyRequest() {
+  const nearbyPlaces = useAction(api.googlePlaces.nearbyPlaces);
+  return (area: SearchArea | null, scope: string | undefined, kind: PlaceKind, page = 0) =>
+    queryOptions({
+      queryKey: [...nearbyKey(area, scope, kind), page],
+      queryFn: area
+        ? () => {
+            // Only the fields the backend accepts (a remembered area also carries its tripId)
+            const { center, widthMeters, heightMeters } = area;
+            return nearbyPlaces({ area: { center, widthMeters, heightMeters }, kind, page });
+          }
+        : skipToken,
+      staleTime: Infinity,
+    });
+}
+
 // Places of one kind (sights, sweet spots or restaurants) around an area, from Google through
 // our backend. `scope` keeps separate lists apart (a trip's ID, or 'explore' for a city found
 // with the map's search bar).
@@ -47,27 +78,11 @@ export function useNearbyPlaces(
   kind: PlaceKind,
   savedIds: ReadonlySet<string> = NO_SAVED_IDS,
 ) {
-  const nearbyPlaces = useAction(api.googlePlaces.nearbyPlaces);
+  const request = useNearbyRequest();
 
   return useCachedQuery({
-    queryKey: [
-      'nearby-places',
-      scope,
-      kind,
-      area?.center.latitude,
-      area?.center.longitude,
-      area?.widthMeters,
-      area?.heightMeters,
-    ],
-    // Only the fields the backend accepts (a remembered area also carries its tripId)
-    queryFn: area
-      ? () => {
-          const { center, widthMeters, heightMeters } = area;
-          return nearbyPlaces({ area: { center, widthMeters, heightMeters }, kind });
-        }
-      : skipToken,
+    ...request(area, scope, kind),
     select: (places) => topSuggestions(places, savedIds),
-    staleTime: Infinity,
     // While a new area loads, keep showing the previous one's places, but only within the same
     // scope and kind, so switching trips or sides never flashes the other list's places
     placeholderData: (previous, previousQuery) =>

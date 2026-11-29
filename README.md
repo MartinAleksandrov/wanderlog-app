@@ -25,7 +25,8 @@ Places and the map use [Google Maps Platform](https://console.cloud.google.com/g
 (billing account required; each API has a monthly free allowance). Enable **Places API (New)** and
 **Maps SDK for Android**, then create two API keys under APIs & Services → Credentials:
 
-1. **Server key**, restricted to Places API (New). It stays on the backend:
+1. **Server key**, restricted to Places API (New) and **Routes API** (walking distances, "450 m
+   away"; enable it too. Without it the app shows estimates, "~450 m"). It stays on the backend:
    `npx convex env set GOOGLE_MAPS_API_KEY <key>`
 2. **Android map key**, restricted to Maps SDK for Android. It ships inside the app (manifest), so
    it only allows loading the map, which Google doesn't charge for. Put it in `.env.local` as above

@@ -1,6 +1,7 @@
 import type { PlaceHours } from '@convex/googlePlaces';
 
-// "Open · closes 18:00", "Closes soon · 18:00" or "Closed · opens 08:00"
+// "Open · closes 18:00", "Closes soon · 18:00", "Closed · opens 08:00" or, when that isn't today,
+// "Closed · opens Mon 10:00"
 export type OpenStatus = { tone: 'open' | 'closing' | 'closed'; label: string };
 
 const MINUTE_MS = 60_000;
@@ -19,15 +20,23 @@ export function openStatus(hours: PlaceHours | undefined, now: number): OpenStat
   if (hours === undefined) return null;
   const closesAt = timeOf(hours.nextCloseTime);
   const opensAt = timeOf(hours.nextOpenTime);
-  const at = (time: number) => placeClock(time, now, hours.utcOffsetMinutes);
+  const clock = (time: number) => placeClock(time, hours.utcOffsetMinutes);
+  const withDay = (time: number) => `${clock(time).weekday} ${clock(time).time}`;
+  // A closing time gets its day only when it's more than a day away: "closes 02:00" late in the
+  // evening is clearly tonight
+  const closing = (time: number) => (time - now < DAY_MS ? clock(time).time : withDay(time));
+  // An opening time gets its day whenever that isn't today on the place's calendar: on a Sunday
+  // afternoon, "opens 10:00" alone reads as today, long past
+  const opening = (time: number) =>
+    clock(time).date === clock(now).date ? clock(time).time : withDay(time);
 
   if (hours.openNow) {
     // Open 24 hours, or closing more than a week from now
     if (closesAt === undefined) return { tone: 'open', label: 'Open now' };
     if (now < closesAt) {
       return closesAt - now <= CLOSING_SOON_MS
-        ? { tone: 'closing', label: `Closes soon · ${at(closesAt)}` }
-        : { tone: 'open', label: `Open · closes ${at(closesAt)}` };
+        ? { tone: 'closing', label: `Closes soon · ${closing(closesAt)}` }
+        : { tone: 'open', label: `Open · closes ${closing(closesAt)}` };
     }
     // It has closed since Google was asked; when it opens again isn't known
     return now - closesAt < UNKNOWN_AFTER_MS ? { tone: 'closed', label: 'Closed' } : null;
@@ -35,7 +44,7 @@ export function openStatus(hours: PlaceHours | undefined, now: number): OpenStat
 
   // Closed for more than a week, or for good
   if (opensAt === undefined) return { tone: 'closed', label: 'Closed' };
-  if (now < opensAt) return { tone: 'closed', label: `Closed · opens ${at(opensAt)}` };
+  if (now < opensAt) return { tone: 'closed', label: `Closed · opens ${opening(opensAt)}` };
   // It has opened since Google was asked; when it closes again isn't known
   return now - opensAt < UNKNOWN_AFTER_MS ? { tone: 'open', label: 'Open now' } : null;
 }
@@ -51,16 +60,19 @@ function timeOf(rfc3339: string | undefined): number | undefined {
   return Number.isNaN(time) ? undefined : time;
 }
 
-// "18:00" on the place's clock, or "Mon 08:00" when it's more than a day away. With the place's
-// UTC offset, the time is right even while the phone is still on home time; without it, the
-// phone's clock is the best guess.
-function placeClock(time: number, now: number, utcOffsetMinutes: number | undefined): string {
+// A moment on the place's clock and calendar: "18:00", "Mon" and the date. With the place's UTC
+// offset they're right even while the phone is still on home time; without it, the phone's clock
+// is the best guess.
+function placeClock(time: number, utcOffsetMinutes: number | undefined) {
   const date =
     utcOffsetMinutes === undefined
       ? new Date(time - new Date(time).getTimezoneOffset() * MINUTE_MS)
       : new Date(time + utcOffsetMinutes * MINUTE_MS);
-  const hhmm = `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
-  return time - now < DAY_MS ? hhmm : `${WEEKDAYS[date.getUTCDay()]} ${hhmm}`;
+  return {
+    time: `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`,
+    weekday: WEEKDAYS[date.getUTCDay()],
+    date: date.toISOString().slice(0, 10),
+  };
 }
 
 function pad(n: number): string {

@@ -1,3 +1,4 @@
+import { distanceMeters } from '@/lib/geo';
 import type { Coordinates } from '@convex/schema';
 import * as Location from 'expo-location';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
@@ -14,6 +15,9 @@ export type LocationAccess = 'checking' | 'granted' | 'ask' | 'blocked';
 type MyLocation = {
   // Where the phone is, or null (no permission, location off, or not found yet)
   coords: Coordinates | null;
+  // Where walking distances are measured from: `coords`, but it only moves once the phone is
+  // ROUTE_ORIGIN_STEP_METERS from it, since every new origin means asking Google again (paid)
+  routeOrigin: Coordinates | null;
   access: LocationAccess;
   // Shows the system's "Allow Wandr to access this device's location?" dialog. Resolves to the
   // answer, so a button can carry on once it's allowed (the map's "show me where I am").
@@ -24,6 +28,7 @@ const MyLocationContext = createContext<MyLocation | null>(null);
 
 // A remembered position older than this may be from another city: wait for a fresh one instead
 const MAX_LAST_KNOWN_AGE_MS = 10 * 60_000;
+const ROUTE_ORIGIN_STEP_METERS = 50;
 
 // Walking-pace updates: a new position after every 25 m. Without Google's "turn on Location
 // Accuracy" dialog: Android would show it every time the app comes back while that setting is
@@ -54,6 +59,14 @@ export function MyLocationProvider({ children }: { children: ReactNode }) {
   const [access, setAccess] = useState<LocationAccess>('checking');
   const [coords, setCoords] = useState<Coordinates | null>(null);
   const [isActive, setIsActive] = useState(AppState.currentState === 'active');
+  // Updated while rendering: React's pattern for state that follows other values
+  const [routeOrigin, setRouteOrigin] = useState<Coordinates | null>(null);
+  if (
+    coords !== null &&
+    (routeOrigin === null || distanceMeters(routeOrigin, coords) >= ROUTE_ORIGIN_STEP_METERS)
+  ) {
+    setRouteOrigin(coords);
+  }
 
   // Follow the app going to the background and coming back
   useEffect(() => {
@@ -120,7 +133,14 @@ export function MyLocationProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <MyLocationContext value={{ coords: access === 'granted' ? coords : null, access, enable }}>
+    <MyLocationContext
+      value={{
+        coords: access === 'granted' ? coords : null,
+        routeOrigin: access === 'granted' ? routeOrigin : null,
+        access,
+        enable,
+      }}
+    >
       {children}
     </MyLocationContext>
   );

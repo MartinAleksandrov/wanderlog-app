@@ -157,7 +157,7 @@ export function MapScreen() {
         <PlacePreviewCard
           pin={selected}
           mode={mode}
-          distance={distanceTo?.(selected.coordinates)}
+          showDistance={distanceTo !== null}
           // A place picked in the search bar can be anywhere, not only in the explored city: it
           // is saved to the trip like any other, so it never offers to plan the explored city
           exploringCity={

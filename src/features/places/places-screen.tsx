@@ -6,11 +6,9 @@ import { errorMessage } from '@/lib/error-message';
 import { useMyLocation } from '@/lib/my-location';
 import { useNow } from '@/lib/use-now';
 import { cn } from '@/lib/utils';
-import type { Doc } from '@convex/_generated/dataModel';
-import type { SuggestedPlace } from '@convex/googlePlaces';
 import type { PlaceKind } from '@convex/schema';
 import { useRouter } from 'expo-router';
-import { ExpandIcon } from 'lucide-react-native';
+import { ChevronDownIcon, ExpandIcon } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -29,32 +27,19 @@ import { FilterChips } from './components/filter-chips';
 import type { CrawlSpot } from './crawl';
 import { LocationPrompt } from './components/location-prompt';
 import { ModeSwitch } from './components/mode-switch';
-import { PlaceCard, type PlaceInfo } from './components/place-card';
+import { PlaceCard } from './components/place-card';
 import { SortChips, SortNote } from './components/sort-chips';
-import { isOpen, openStatus, type OpenStatus } from './open-status';
 import { placeDetailsHref } from './place-details-href';
-import { passesFilters } from './place-filters';
 import { usePlaceMode } from './place-mode-context';
 import type { PlaceMode } from './place-modes';
-import { sortPlaces, type PlaceSort } from './place-ranking';
+import type { PlaceSort } from './place-ranking';
 import { FEW_PLACES, widerSearchArea } from './map-area';
 import { sideAfterSwipe, stepBetween } from './side-swipe';
 import { useTripPlaces } from './trip-places';
 import { useDistanceTo } from './use-distance';
+import { useMorePlaces } from './use-more-places';
 import { usePlaceActions } from './use-place-actions';
-
-// One card: what to show, plus the saved row and/or the Google suggestion behind it, whether
-// it's open now, and how far it is from the phone (metres, when known)
-type Row = {
-  key: string;
-  info: PlaceInfo;
-  saved?: Doc<'places'>;
-  suggestion?: SuggestedPlace;
-  category?: string;
-  status: OpenStatus | null;
-  isOpen: boolean;
-  distance?: number;
-};
+import { usePlaceLists, type Row } from './use-place-lists';
 
 // "Back to top" shows once the list is scrolled this far down (in dp): past the banner, the chips
 // and a card or two
@@ -63,15 +48,19 @@ const BACK_TO_TOP_AFTER = 600;
 // The third tab: the same places as the map, as a list with photos and details, for the side
 // switched on at the top (sights, sweet spots or restaurants) and the filters picked (kind and
 // "Open now", shared with the map). Saved ones first, then the 30 suggestions that aren't saved
-// yet. Both lists go top rated first (the one more people rated breaks a tie), or most reviewed
-// first, or (in the city) closest first, picked with the sort chips; the pick stays when
-// switching sides. In the city, each card says how far away it is. Swiping left or right on the
-// list switches to the next or previous side, like pages; the switch stays above the list. Once
-// scrolled down, a button at the bottom right goes back to the top.
+// yet, and "Show more" under them adds another 30 each time. Both lists go top rated first (the
+// one more people rated breaks a tie), or most reviewed first, or (in the city) closest first,
+// picked with the sort chips; the pick stays when
+// switching sides. Each lot of 30 is sorted on its own and added below the ones before, so new
+// places show up where the button was. In the city, each card says how far the walk to it is.
+// Swiping left or right on the list switches to the next or previous side, like pages; the switch
+// stays above the list. Once scrolled down, a button at the bottom right goes back to the top.
 export function PlacesScreen() {
   const router = useRouter();
   const { mode, setKind, filter, setFilterId, openNow, setOpenNow } = usePlaceMode();
   const { trip, area, saved, suggestions, searchArea } = useTripPlaces();
+  const savedIds = new Set(saved?.flatMap((place) => place.providerPlaceId ?? []));
+  const more = useMorePlaces(area, trip?._id, mode.kind, savedIds);
   const { add, confirmRemove } = usePlaceActions(trip?._id, mode.kind);
   const location = useMyLocation();
   const distanceTo = useDistanceTo(area);
@@ -81,6 +70,16 @@ export function PlacesScreen() {
   const listRef = useRef<SectionList<Row>>(null);
   const backToTop = useBackToTop(mode.kind);
   const [pickedSort, setSort] = useState<PlaceSort>('rating');
+  const filters = { filter, openNow };
+  const lists = usePlaceLists({
+    saved: saved ?? [],
+    suggestions: suggestions.data ?? [],
+    more,
+    filters,
+    pickedSort,
+    distanceTo,
+    now,
+  });
 
   // The pop-up with more details. Name and photo go along so its top shows at once, and the
   // side, so its button saves to the same list.
@@ -108,24 +107,11 @@ export function PlacesScreen() {
     );
   }
 
-  const { savedRows, suggestedRows } = toRows(saved ?? [], suggestions.data ?? [], now);
-  const filters = { filter, openNow };
+  const { sort, savedRows, suggestedRows, savedShown } = lists;
   const isInCity = distanceTo !== null;
-  // Closest needs the distances: after leaving the city, top rated until it's back
-  const sort = pickedSort === 'distance' && !isInCity ? 'rating' : pickedSort;
-  // The filtered places in the picked order, with their distances when in the city
-  const inOrder = (rows: Row[]) => {
-    const shown = rows.filter((row) => passesFilters(row, filters));
-    const measured =
-      distanceTo === null
-        ? shown
-        : shown.map((row) => ({ ...row, distance: distanceTo(row.info.coordinates) }));
-    return sortPlaces(measured, sort);
-  };
-  const savedShown = inOrder(savedRows);
   const sections = [
     { title: mode.savedTitle, data: savedShown },
-    { title: mode.suggestedTitle, data: inOrder(suggestedRows) },
+    { title: mode.suggestedTitle, data: lists.suggestedShown },
   ].filter((section) => section.data.length > 0);
   const widerArea = area ? widerSearchArea(area) : null;
 
@@ -211,7 +197,7 @@ export function PlacesScreen() {
                       place={item.info}
                       mode={mode}
                       isSaved={item.saved !== undefined}
-                      distance={item.distance}
+                      showDistance={isInCity}
                       openStatus={item.status}
                       onToggle={() => {
                         if (item.saved) confirmRemove(item.saved);
@@ -224,6 +210,7 @@ export function PlacesScreen() {
                     <ListFooter
                       mode={mode}
                       suggestions={suggestions}
+                      more={more}
                       onSearchWider={widerArea ? () => searchArea(widerArea) : undefined}
                       widerKm={widerArea ? Math.round(widerArea.widthMeters / 1000) : 0}
                     />
@@ -296,29 +283,6 @@ function useBackToTop(kind: PlaceKind) {
   };
 }
 
-// The list's cards: the saved places (with Google's fresh details when they're in the searched
-// area), then the suggestions that aren't saved yet, each with whether it's open at `now`
-function toRows(saved: Doc<'places'>[], suggestions: SuggestedPlace[], now: number) {
-  const suggestionById = new Map(suggestions.map((place) => [place.providerPlaceId, place]));
-  const savedIds = new Set(saved.map((place) => place.providerPlaceId));
-  const toRow = (row: Pick<Row, 'key' | 'info' | 'saved' | 'suggestion'>): Row => {
-    const status = openStatus(row.info.hours, now);
-    return { ...row, category: row.info.category, status, isOpen: isOpen(status) };
-  };
-  return {
-    savedRows: saved.map((place) => {
-      const suggestion = place.providerPlaceId
-        ? suggestionById.get(place.providerPlaceId)
-        : undefined;
-      // Prefer the fresh Google details (rating, description, hours) when the place is nearby
-      return toRow({ key: place._id, info: suggestion ?? place, saved: place, suggestion });
-    }),
-    suggestedRows: suggestions
-      .filter((place) => !savedIds.has(place.providerPlaceId))
-      .map((place) => toRow({ key: place.providerPlaceId, info: place, suggestion: place })),
-  };
-}
-
 // The crawl picks from the saved places the list shows (so the chips narrow it too: a dessert
 // crawl, a museum walk). In the city the crawl is for now, so places known to be closed are left
 // out.
@@ -335,32 +299,43 @@ function crawlSpots(rows: Row[], isInCity: boolean): CrawlSpot[] {
 }
 
 // Under the list: a spinner while searching; the error with "Tap to try again" when the search
-// failed; and when a small town has few places, the offer to search twice as far around
+// failed; when a small town has few places, the offer to search twice as far around; otherwise
+// "Show more", while there's more to find
 function ListFooter({
   mode,
   suggestions,
+  more,
   onSearchWider,
   widerKm,
 }: {
   mode: PlaceMode;
   suggestions: ReturnType<typeof useTripPlaces>['suggestions'];
+  more: ReturnType<typeof useMorePlaces>;
   onSearchWider?: () => void;
   widerKm: number;
 }) {
   const count = suggestions.data?.length ?? 0;
-  if (suggestions.isFetching) return <ActivityIndicator className="py-6" />;
+  if (suggestions.isFetching || more.isLoading) return <ActivityIndicator className="py-6" />;
   if (suggestions.error) {
-    return (
-      // Tap to search again (e.g. after the connection is back)
-      <Pressable onPress={() => void suggestions.refetch()} className="items-center gap-1 py-6">
-        <Text className="text-center text-sm text-destructive">
-          {errorMessage(suggestions.error)}
-        </Text>
-        <Text className="text-sm font-semibold">Tap to try again</Text>
-      </Pressable>
-    );
+    return <SearchError error={suggestions.error} onRetry={() => void suggestions.refetch()} />;
   }
-  if (count >= FEW_PLACES || onSearchWider === undefined) return null;
+  if (more.error) return <SearchError error={more.error} onRetry={more.retry} />;
+  if (count >= FEW_PLACES) {
+    if (more.hasMore) {
+      return (
+        <Button variant="outline" onPress={more.showMore}>
+          <Icon as={ChevronDownIcon} className="size-4" />
+          <Text>Show more</Text>
+        </Button>
+      );
+    }
+    return more.isExpanded ? (
+      <Text variant="muted" className="py-4 text-center">
+        That&apos;s all there is around here.
+      </Text>
+    ) : null;
+  }
+  if (onSearchWider === undefined) return null;
   return (
     <View className="items-center gap-3 rounded-2xl border border-dashed border-border p-5">
       <Text variant="muted" className="text-center">
@@ -371,6 +346,16 @@ function ListFooter({
         <Text>Search {widerKm} km wide</Text>
       </Button>
     </View>
+  );
+}
+
+// A search that failed. Tap to search again (e.g. after the connection is back).
+function SearchError({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  return (
+    <Pressable onPress={onRetry} className="items-center gap-1 py-6">
+      <Text className="text-center text-sm text-destructive">{errorMessage(error)}</Text>
+      <Text className="text-sm font-semibold">Tap to try again</Text>
+    </Pressable>
   );
 }
 
