@@ -420,15 +420,17 @@ export type SearchArea = Infer<typeof searchArea>;
 
 // Google's Nearby Search returns at most 20 places and has no "next page"
 const PLACES_PER_SEARCH = 20;
-// The app shows 30 places that aren't saved yet (MAX_SUGGESTIONS in
-// src/features/places/place-ranking.ts). Twice that many go back, so a trip that saved up to 30
-// of them still gets 30 new ones. The four searches find them anyway: they cost nothing extra.
-const MAX_PLACES = 60;
+// So "Show more" searches smaller pieces of the same rectangle instead, which brings up places
+// that weren't among a bigger piece's 20 most popular: pages 1 to 4, four searches each (see
+// searchCircles). The same number as MORE_PAGES in src/features/places/use-more-places.ts.
+const MORE_PAGES = 4;
 // Nearby Search takes circles of up to 50 km
 const MAX_RADIUS_METERS = 50_000;
 
-// The most popular places of one kind on the map's rectangle, at most 60, best pick first (the
-// app keeps the first 30 that aren't saved yet).
+// The most popular places of one kind on the map's rectangle, best pick first. The app shows the
+// first 30 that aren't saved yet (MAX_SUGGESTIONS in src/features/places/place-ranking.ts); the
+// rest are spares, for places saved meanwhile and for "Show more". `page` 0 (or none) is the
+// first search; "Show more" asks for the next pages once the spares run out.
 //
 // One search (20 places, in a circle) leaves the map half empty: much of the circle is off the
 // screen, and the rating rules (sweet spots, restaurants) drop more. So the rectangle is split
@@ -441,14 +443,18 @@ const MAX_RADIUS_METERS = 50_000;
 // supermarkets and petrol stations also carry "bakery" or "cafe" among their types, and hotels
 // "restaurant".
 export const nearbyPlaces = action({
-  args: { area: searchArea, kind: placeKind },
-  handler: async (ctx, { area: requested, kind }): Promise<SuggestedPlace[]> => {
+  args: { area: searchArea, kind: placeKind, page: v.optional(v.number()) },
+  handler: async (ctx, { area: requested, kind, page = 0 }): Promise<SuggestedPlace[]> => {
+    // Every page costs four paid searches, so only the pages there are
+    if (!Number.isInteger(page) || page < 0 || page > MORE_PAGES) {
+      throw new ConvexError('There are no more places to load here.');
+    }
     const area = searchableArea(requested);
     const types =
       kind === 'sight'
         ? { includedTypes: PLACE_TYPES.sight }
         : { includedPrimaryTypes: PLACE_TYPES[kind] };
-    const circles = quarterCircles(area);
+    const circles = searchCircles(area, page);
     // The quarters go to Google together, so they're counted together
     const key = await startRequests(ctx, 'nearby', circles.length);
     const answers = await Promise.allSettled(
@@ -485,8 +491,8 @@ export const nearbyPlaces = action({
       if (!unique.has(place.providerPlaceId)) unique.set(place.providerPlaceId, place);
     }
     // In the order the quarters picked them, so the first 30 the app keeps spread over the map.
-    // The app sorts them itself (see topSuggestions).
-    return [...unique.values()].slice(0, MAX_PLACES);
+    // The app sorts them itself (see topSuggestions). All go back: they're paid for already.
+    return [...unique.values()];
   },
 });
 
@@ -526,15 +532,11 @@ function metersPerLongitudeDegree(latitude: number): number {
   return METERS_PER_DEGREE * Math.cos((latitude * Math.PI) / 180);
 }
 
-// The radius of the smallest circle around one quarter of the rectangle
-function quarterRadius({ widthMeters, heightMeters }: SearchArea): number {
-  return Math.hypot(widthMeters / 4, heightMeters / 4);
-}
-
 // The map zoomed out to a whole country is too big for four 50 km circles: search the middle of
 // it instead, the biggest rectangle of the same shape that they cover
 function searchableArea(area: SearchArea): SearchArea {
-  const scale = MAX_RADIUS_METERS / quarterRadius(area);
+  // The radius of the smallest circle around one quarter of the rectangle
+  const scale = MAX_RADIUS_METERS / Math.hypot(area.widthMeters / 4, area.heightMeters / 4);
   if (scale >= 1) return area;
   return {
     center: area.center,
@@ -548,29 +550,43 @@ function wrapLongitude(degrees: number): number {
   return ((((degrees + 180) % 360) + 360) % 360) - 180;
 }
 
-// The four quarters of the rectangle, each as the smallest circle around it (Nearby Search only
-// takes circles)
-function quarterCircles(area: SearchArea) {
-  const { center, widthMeters, heightMeters } = area;
+// The four quarters of a rectangle
+function quarters({ center, widthMeters, heightMeters }: SearchArea): SearchArea[] {
   const east = widthMeters / 4;
   const north = heightMeters / 4;
-  const radius = Math.max(quarterRadius(area), 100);
   // West or east (x), south or north (y) of the centre
-  const quarters = [
+  const corners = [
     [-1, -1],
     [-1, 1],
     [1, -1],
     [1, 1],
   ] as const;
-  return quarters.map(([x, y]) => ({
+  return corners.map(([x, y]) => ({
     center: {
       latitude: Math.min(Math.max(center.latitude + (y * north) / METERS_PER_DEGREE, -90), 90),
       longitude: wrapLongitude(
         center.longitude + (x * east) / metersPerLongitudeDegree(center.latitude),
       ),
     },
-    radius,
+    widthMeters: widthMeters / 2,
+    heightMeters: heightMeters / 2,
   }));
+}
+
+// The smallest circle around a rectangle (Nearby Search only takes circles)
+function circleAround({ center, widthMeters, heightMeters }: SearchArea) {
+  return { center, radius: Math.max(Math.hypot(widthMeters / 2, heightMeters / 2), 100) };
+}
+
+// One page's four circles. Page 0: the rectangle's four quarters. Pages 1 to 4: a quarter of each
+// of those quarters (a sixteenth of the whole), the next one on every page, so each page's places
+// are spread over the map and after page 4 every sixteenth has been searched.
+function searchCircles(area: SearchArea, page: number) {
+  const pieces =
+    page === 0
+      ? quarters(area)
+      : quarters(area).flatMap((quarter) => quarters(quarter).slice(page - 1, page));
+  return pieces.map(circleAround);
 }
 
 // Whether a point is on the rectangle (the quarters' circles reach past its edges)
@@ -777,7 +793,11 @@ type RequestOptions = { method?: 'GET' | 'POST'; fieldMask?: string; body?: obje
 // database itself. That mutation also throws for a signed-out or suspended caller.
 // Requests sent together (the map's four quarters) are counted in one go: four counts at the
 // same moment would clash on the same row, and Convex would run them one after another.
-async function startRequests(ctx: ActionCtx, kind: GoogleRequestKind, count = 1): Promise<string> {
+export async function startRequests(
+  ctx: ActionCtx,
+  kind: GoogleRequestKind,
+  count = 1,
+): Promise<string> {
   const key = process.env.GOOGLE_MAPS_API_KEY;
   if (!key) {
     throw new ConvexError(

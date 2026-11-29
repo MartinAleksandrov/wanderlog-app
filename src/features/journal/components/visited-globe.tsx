@@ -3,7 +3,7 @@ import type { Coordinates } from '@convex/schema';
 import { geoGraticule10, geoOrthographic } from 'd3-geo';
 import { useIsFocused } from 'expo-router';
 import { ZoomOutIcon } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Pressable, View } from 'react-native';
 import {
   GestureDetector,
@@ -79,6 +79,9 @@ type VisitedGlobeProps = {
   // Width and height (dp)
   size: number;
   accessibilityLabel: string;
+  // Until this time (performance.now(), ms) the globe doesn't move by itself: the page is
+  // scrolling, or the globe is scrolled out of sight (see use-still-while-scrolling.ts)
+  stillUntil: RefObject<number>;
 };
 
 // The account tab's globe: the countries of the user's past trips filled in blue. It opens with
@@ -94,9 +97,17 @@ type VisitedGlobeProps = {
 // the visited ones another, so each frame redraws a handful of SVG elements, not 177. The frames
 // come from requestAnimationFrame on the JS thread; they run only while the account tab is on
 // screen and something moves (a still globe, zoomed in or with reduce motion, asks for none).
+// They draw nothing while the page scrolls: redrawing the SVG 20 times a second made the
+// scrolling stutter.
 // The phone's "reduce motion" setting turns the spin and the flights off (dragging and zooming
 // still work).
-export function VisitedGlobe({ countries, home, size, accessibilityLabel }: VisitedGlobeProps) {
+export function VisitedGlobe({
+  countries,
+  home,
+  size,
+  accessibilityLabel,
+  stillUntil,
+}: VisitedGlobeProps) {
   const isFocused = useIsFocused();
   const reduceMotion = useReducedMotion();
 
@@ -141,6 +152,14 @@ export function VisitedGlobe({ countries, home, size, accessibilityLabel }: Visi
     let lastDrawn = 0;
 
     function tick(now: number) {
+      // Held still while the page scrolls (a finger on the globe itself still moves it). `last` is
+      // forgotten, so the slow turn carries on from where it was instead of jumping ahead.
+      const isTouched = isDragging.current || isPinching.current;
+      if (!isTouched && performance.now() < stillUntil.current) {
+        last = undefined;
+        frame = requestAnimationFrame(tick);
+        return;
+      }
       const seconds = last === undefined ? 0 : Math.min((now - last) / 1000, 0.1);
       last = now;
       const next = current.current;
@@ -203,7 +222,7 @@ export function VisitedGlobe({ countries, home, size, accessibilityLabel }: Visi
       cancelAnimationFrame(frame);
       wake.current = () => {};
     };
-  }, [isFocused, reduceMotion]);
+  }, [isFocused, reduceMotion, stillUntil]);
 
   // A finger on the globe takes over from whatever was moving it. The intro may be stopped while
   // still zoomed out a little: it jumps to the whole globe.

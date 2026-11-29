@@ -4,7 +4,7 @@ import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { SignOutButton } from '@/features/auth';
-import { TravelSection } from '@/features/journal';
+import { TravelSection, useStillWhileScrolling } from '@/features/journal';
 import { APP_LOCALE } from '@/lib/locale';
 import { useUser } from '@clerk/expo';
 import { api } from '@convex/_generated/api';
@@ -22,6 +22,7 @@ export function AccountScreen() {
   const { user } = useUser();
   const me = useQuery(api.users.me);
   const router = useRouter();
+  const globe = useStillWhileScrolling();
 
   const email = user?.primaryEmailAddress?.emailAddress;
   const name = user?.fullName || email?.split('@')[0] || 'Traveller';
@@ -29,7 +30,12 @@ export function AccountScreen() {
   return (
     <View className="flex-1 bg-background">
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-        <ScrollView contentContainerClassName="gap-6 p-4">
+        <ScrollView
+          contentContainerClassName="gap-6 p-4"
+          onScroll={globe.onScroll}
+          // About 10 times a second: often enough to keep the globe still until the scroll ends
+          scrollEventThrottle={100}
+        >
           <Text variant="h3">Account</Text>
 
           <View className="items-center gap-3">
@@ -46,7 +52,10 @@ export function AccountScreen() {
             </View>
           </View>
 
-          <TravelSection />
+          {/* Its own view, to know where on the page the travel part (and its globe) is */}
+          <View onLayout={globe.onLayout}>
+            <TravelSection stillUntil={globe.stillUntil} />
+          </View>
 
           <Card className="gap-0 py-0">
             <InfoRow

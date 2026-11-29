@@ -50,11 +50,13 @@ export type DeviceInfo = Infer<typeof deviceInfo>;
 //   details      = one place's details (a picked city or stay, the details sheet)
 //   nearby       = the places, sweet spots and restaurants around the map's area
 //   textSearch   = "places matching a word" from the map's search bar
+//   route        = one walking distance from the phone to a place (Routes API, billed per place)
 export const googleRequestKind = v.union(
   v.literal('autocomplete'),
   v.literal('details'),
   v.literal('nearby'),
   v.literal('textSearch'),
+  v.literal('route'),
 );
 export type GoogleRequestKind = Infer<typeof googleRequestKind>;
 

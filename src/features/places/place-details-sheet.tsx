@@ -25,7 +25,8 @@ import { usePlaceActions } from './use-place-actions';
 // The pop-up that slides up when a place is tapped in the places tab or "Details" on the map
 // (a form sheet route, src/app/place/[placeId].tsx): photos, rating, opening hours, contact
 // details and reviews, plus saving it or getting directions. Scrolls when it's taller than the
-// sheet.
+// sheet. A flick down closes it; while scrolled down, the flick scrolls back up first, but the
+// handle at the top stays put and always drags the sheet.
 //
 // nestedScrollEnabled: the sheet is Android's bottom sheet, which lets a list inside it scroll
 // before the sheet moves only when the list says it takes part in nested scrolling. React
@@ -44,52 +45,57 @@ export function PlaceDetailsSheet() {
   const place = details.data;
 
   return (
-    <ScrollView
-      nestedScrollEnabled
-      className="flex-1 bg-background"
-      contentContainerClassName="gap-5 px-5 pt-3 pb-12"
-    >
-      {/* A handle, so the sheet looks draggable (the native one is iOS only) */}
-      <View className="h-1 w-10 self-center rounded-full bg-border" />
-      <PhotoStrip
-        photoNames={place?.photoNames ?? (photoName ? [photoName] : [])}
-        category={place?.category}
-      />
-      <View className="gap-1.5">
-        <Text variant="h3">{place?.name ?? name}</Text>
-        {place ? <PlaceSummaryLine place={place} /> : null}
+    <View className="flex-1 bg-background">
+      {/* A handle, so the sheet looks draggable (the native one is iOS only). Outside the scrolling
+          part, with room around it for a thumb: dragging here moves the sheet, not the content. */}
+      <View className="items-center py-4">
+        <View className="h-1.5 w-12 rounded-full bg-border" />
       </View>
-      <PlaceButtons place={place} mode={mode} />
+      <ScrollView
+        nestedScrollEnabled
+        className="flex-1"
+        contentContainerClassName="gap-5 px-5 pb-12"
+      >
+        <PhotoStrip
+          photoNames={place?.photoNames ?? (photoName ? [photoName] : [])}
+          category={place?.category}
+        />
+        <View className="gap-1.5">
+          <Text variant="h3">{place?.name ?? name}</Text>
+          {place ? <PlaceSummaryLine place={place} /> : null}
+        </View>
+        <PlaceButtons place={place} mode={mode} />
 
-      {place ? (
-        <>
-          {place.summary ? (
-            <Section title="About">
-              <Text className="leading-6">{place.summary}</Text>
-            </Section>
-          ) : null}
-          <PlaceFacts place={place} />
-          {place.reviews.length > 0 ? (
-            <Section title="Reviews from Google">
-              <ReviewList reviews={place.reviews} />
-            </Section>
-          ) : null}
-        </>
-      ) : details.error ? (
-        <Pressable onPress={() => void details.refetch()} className="items-center gap-1 py-6">
-          <Text className="text-center text-sm text-destructive">
-            {errorMessage(details.error)}
-          </Text>
-          <Text className="text-sm font-semibold">Tap to try again</Text>
-        </Pressable>
-      ) : (
-        <ActivityIndicator className="py-8" />
-      )}
+        {place ? (
+          <>
+            {place.summary ? (
+              <Section title="About">
+                <Text className="leading-6">{place.summary}</Text>
+              </Section>
+            ) : null}
+            <PlaceFacts place={place} />
+            {place.reviews.length > 0 ? (
+              <Section title="Reviews from Google">
+                <ReviewList reviews={place.reviews} />
+              </Section>
+            ) : null}
+          </>
+        ) : details.error ? (
+          <Pressable onPress={() => void details.refetch()} className="items-center gap-1 py-6">
+            <Text className="text-center text-sm text-destructive">
+              {errorMessage(details.error)}
+            </Text>
+            <Text className="text-sm font-semibold">Tap to try again</Text>
+          </Pressable>
+        ) : (
+          <ActivityIndicator className="py-8" />
+        )}
 
-      <Text className="text-xs text-muted-foreground">
-        Place information and photos from Google
-      </Text>
-    </ScrollView>
+        <Text className="text-xs text-muted-foreground">
+          Place information and photos from Google
+        </Text>
+      </ScrollView>
+    </View>
   );
 }
 

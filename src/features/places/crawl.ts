@@ -10,12 +10,10 @@ export type CrawlSpot = {
   rating?: number;
 };
 
-// The crawl: its stops in walking order, the walk between them, and (in the city) the walk from
-// the phone to the first stop
+// The crawl: its stops in walking order, and the walk between them
 export type Crawl = {
   stops: CrawlSpot[];
   walk: { meters: number; minutes: number };
-  fromMe?: number;
 };
 
 const MIN_STOPS = 2;
@@ -49,12 +47,9 @@ export function planCrawl(spots: CrawlSpot[], start: Coordinates | null): Crawl 
   }
   if (best === null) return null;
 
-  const first = best.stops[0];
   return {
     stops: best.stops,
     walk: routeWalkEstimate(best.stops.map((stop) => stop.coordinates)),
-    // Straight line, like "350 m away" on the cards
-    fromMe: start && first ? distanceMeters(start, first.coordinates) : undefined,
   };
 }
 

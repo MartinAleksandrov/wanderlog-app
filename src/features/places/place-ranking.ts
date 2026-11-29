@@ -1,8 +1,8 @@
 import type { SuggestedPlace } from '@convex/googlePlaces';
 
-// How many suggestions the map and the places list show: enough to fill the map, few enough to
-// keep it readable. The backend sends up to twice as many (see nearbyPlaces), so places already
-// saved can make room for the next ones.
+// How many suggestions the map shows, and the places list before "Show more" (which adds this
+// many again): enough to fill the map, few enough to keep it readable. The backend usually sends
+// more (see nearbyPlaces), so places already saved can make room for the next ones.
 export const MAX_SUGGESTIONS = 30;
 
 // From the backend's places (best pick first): every saved one, which the list and the map show

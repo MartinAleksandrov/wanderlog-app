@@ -11,6 +11,7 @@ export const REQUEST_KIND_LABELS: Record<GoogleRequestKind, string> = {
   details: 'Place details',
   nearby: 'Nearby places',
   textSearch: 'Word searches',
+  route: 'Walking distances',
 };
 
 // A number of rows the dashboard counted: "1,284", or "2,000+" where it stopped counting
