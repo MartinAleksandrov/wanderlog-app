@@ -28,6 +28,8 @@ export function useMorePlaces(
   scope: string | undefined,
   kind: PlaceKind,
   savedIds: ReadonlySet<string>,
+  // False while the list isn't shown: no requests then (see useNearbyPlaces)
+  enabled: boolean,
 ) {
   const request = useNearbyRequest();
   const [askedBySearch, setAsked] = useState<Record<string, Asked>>({});
@@ -36,11 +38,12 @@ export function useMorePlaces(
 
   // The first search's whole answer: the same request as useNearbyPlaces', so it's shared, not
   // sent twice
-  const first = useQuery(request(area, scope, kind));
+  const first = useQuery({ ...request(area, scope, kind), enabled });
   const pages = useQueries({
-    queries: Array.from({ length: area ? asked.pages : 0 }, (_, i) =>
-      request(area, scope, kind, i + 1),
-    ),
+    queries: Array.from({ length: area ? asked.pages : 0 }, (_, i) => ({
+      ...request(area, scope, kind, i + 1),
+      enabled,
+    })),
   });
 
   const found = uniquePlaces([first.data ?? [], ...pages.map((page) => page.data ?? [])]);
@@ -54,6 +57,7 @@ export function useMorePlaces(
   // Fetch the next page when the places in hand don't fill what was asked for. Updated while
   // rendering: React's pattern for state that follows other values.
   const needsPage =
+    enabled &&
     rest.length < wanted &&
     first.data !== undefined &&
     !isLoading &&

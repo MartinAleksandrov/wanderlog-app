@@ -26,8 +26,6 @@ const WORLD_COUNTRIES = 195;
 const PEEK_COVERS = 3;
 // Photo widths asked of Google. The same ones as the journal page's cover and place cards, so a
 // photo seen here is already cached there (and the other way round).
-const COVER_WIDTH = 800;
-const THUMB_WIDTH = 180;
 
 // The account tab's travel part: the globe of where the user has been, the counts, and their past
 // trips (folded away until tapped, so the tab stays short), each opening its journal page.
@@ -131,7 +129,6 @@ function PastTrips({ trips }: { trips: PastTrip[] }) {
               <PlacePhoto
                 key={cover.tripId}
                 photoName={cover.photoName}
-                width={THUMB_WIDTH}
                 className={cn('size-9 rounded-full border-2 border-card', index > 0 && '-ml-3')}
               />
             ))}
@@ -186,12 +183,7 @@ function PastTripCard({ trip }: { trip: PastTrip }) {
       className="overflow-hidden rounded-2xl border border-border bg-card active:opacity-80"
     >
       <View className="h-36">
-        <PlacePhoto
-          photoName={coverOf(trip)}
-          width={COVER_WIDTH}
-          className="size-full"
-          iconClassName="size-10"
-        />
+        <PlacePhoto photoName={coverOf(trip)} className="size-full" iconClassName="size-10" />
         <View className="absolute inset-x-0 bottom-0 gap-0.5 bg-black/45 px-3 py-2">
           <Text className="text-lg font-semibold text-white" numberOfLines={1}>
             {trip.name}
@@ -239,7 +231,7 @@ function PlacePhotos({ photos, placeCount }: { photos: PastTrip['photos']; place
       {photos.map((photo, index) => (
         // flex-1 with a cap: five photos share a narrow phone's width, two don't grow huge
         <View key={photo._id} className="aspect-square max-w-16 flex-1 overflow-hidden rounded-xl">
-          <PlacePhoto photoName={photo.photoName} width={THUMB_WIDTH} className="size-full" />
+          <PlacePhoto photoName={photo.photoName} className="size-full" />
           {more > 0 && index === photos.length - 1 ? (
             <View className="absolute inset-0 items-center justify-center bg-black/55">
               <Text className="font-semibold text-white">+{more}</Text>

@@ -44,8 +44,8 @@ type PlaceCardProps = {
 // One place in the places tab, kept short so the photos do the talking: a big photo across the
 // card with the save button on its corner, then the name, type and rating, whether it's open and
 // how far away it is. Google's description, the address, more photos and directions are one tap
-// away, in the place's pop-up. The photo is asked for 900 px wide, like the pop-up's photos, so
-// the pop-up shows it at once from the phone's cache instead of paying Google for it again.
+// away, in the place's pop-up. Its photo is the place's main one, so the pop-up shows it at once
+// from the phone's cache instead of paying Google for it again.
 //
 // The save button sits next to the card's pressable part, not inside it: a screen reader reads a
 // button as one element and skips the buttons inside it, so a save button inside the card could
@@ -72,7 +72,6 @@ export function PlaceCard({
         <PlacePhoto
           photoName={place.photoName}
           category={place.category}
-          width={900}
           className="h-44 w-full"
           iconClassName="size-12"
         />

@@ -53,7 +53,6 @@ export function NextStopCard({
         <PlacePhoto
           photoName={place.photoName}
           category={place.category}
-          width={240}
           className="size-16 rounded-2xl"
         />
         <View className="flex-1 gap-0.5">

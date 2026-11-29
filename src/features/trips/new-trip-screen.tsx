@@ -5,7 +5,7 @@ import { Text } from '@/components/ui/text';
 import { showError } from '@/lib/error-message';
 import { api } from '@convex/_generated/api';
 import type { DestinationSuggestion } from '@convex/googlePlaces';
-import { useAction, useMutation } from 'convex/react';
+import { useMutation } from 'convex/react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MapPinIcon, PlaneTakeoffIcon } from 'lucide-react-native';
 import { useState } from 'react';
@@ -14,6 +14,7 @@ import { DestinationResults } from './components/destination-results';
 import { TripDatesField } from './components/trip-dates-field';
 import { addDays, todayIsoDate } from '@/lib/dates';
 import type { TripDates } from './trip-days';
+import { useDestinationDetails } from './use-destination-details';
 
 // Optional route params: a city picked elsewhere (the map's search bar), so the pop-up opens
 // with it already chosen. All three come together.
@@ -37,14 +38,14 @@ export function NewTripScreen() {
   });
   const [isCreating, setIsCreating] = useState(false);
 
-  const getDestinationDetails = useAction(api.googlePlaces.destinationDetails);
+  const getDestinationDetails = useDestinationDetails();
   const createTrip = useMutation(api.trips.create);
 
   async function create() {
     if (destination === null) return;
     setIsCreating(true);
     try {
-      const details = await getDestinationDetails({ placeId: destination.placeId });
+      const details = await getDestinationDetails(destination.placeId);
       await createTrip({
         destination: [destination.name, destination.region].filter(Boolean).join(', '),
         destinationCoordinates: details.coordinates,

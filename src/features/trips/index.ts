@@ -6,3 +6,4 @@ export { EditTripScreen } from './edit-trip-screen';
 export { HomeScreen } from './home-screen';
 export { NewTripScreen } from './new-trip-screen';
 export { todayDayNumber, tripDays, type TripDay } from './trip-days';
+export { useDestinationDetails } from './use-destination-details';

@@ -3,6 +3,18 @@
 Problems found in reviews and left for later on purpose. Each one names where it is, what goes
 wrong, and the fix we have in mind. Delete an entry in the PR that fixes it.
 
+From the Google requests audit (`fix/places-api-usage`, November 2026):
+
+## Every app start pays Google for the searches again
+
+- **Where:** `src/features/places/trip-places.tsx`, `src/app/_layout.tsx` (the query cache)
+- **What happens:** Google's answers are cached in memory only, so after a restart the first look
+  at each side is a new nearby search (4 paid calls; 1,000 free a month, so about 250 searches).
+  Its answer names the photos anew, so they're downloaded (and paid for) again too.
+- **Fix:** keeping answers on the phone or the backend would save most of them, but Google's terms
+  restrict storing Places content (place IDs are exempt). Check the terms before building it. A
+  daily quota in Google Cloud caps the spend meanwhile.
+
 From the review of the admin dashboard PR (`feat/admin-dashboard`, November 2026):
 
 ## Suspended cover may sit under an open sheet or modal

@@ -139,7 +139,6 @@ function AddRow({
       <PlacePhoto
         photoName={place.photoName}
         category={place.category}
-        width={200}
         className="size-12 rounded-xl"
       />
       <View className="flex-1 gap-0.5">

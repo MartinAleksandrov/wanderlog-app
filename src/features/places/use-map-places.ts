@@ -1,6 +1,7 @@
 import { useNow } from '@/lib/use-now';
 import type { Doc } from '@convex/_generated/dataModel';
 import type { PlaceSuggestion, SuggestedPlace } from '@convex/googlePlaces';
+import { useIsFocused } from 'expo-router/react-navigation';
 import { useState, type RefObject } from 'react';
 import type MapView from 'react-native-maps';
 import type { Region } from 'react-native-maps';
@@ -9,7 +10,7 @@ import { areaToRegion, widerSearchArea } from './map-area';
 import { isOpen, openStatus } from './open-status';
 import { passesFilters, type FilterablePlace } from './place-filters';
 import { usePlaceMode } from './place-mode-context';
-import { useTripPlaces } from './trip-places';
+import { useNearbyPlaces, useTripArea } from './trip-places';
 import { useExploreCity } from './use-explore-city';
 import { useMapSearch } from './use-map-search';
 import { usePlaceActions } from './use-place-actions';
@@ -28,12 +29,18 @@ const NO_TRIP_REGION: Region = {
 // are ready to draw; tapping one selects it, which opens its pop-up at the bottom
 // (place-preview-card.tsx).
 export function useMapPlaces(mapRef: RefObject<MapView | null>) {
-  const { trip, kind, area, saved, suggestions, searchArea } = useTripPlaces();
+  const { trip, kind, area, saved, savedIds, searchArea } = useTripArea();
   const { add, confirmRemove } = usePlaceActions(trip?._id, kind);
-  const explore = useExploreCity(trip?._id ?? null, area, mapRef);
   const search = useMapSearch(trip?._id ?? null, mapRef);
-  const { exploring } = explore;
   const { textSearch } = search;
+  // Suggestions are asked for only when the map shows them: not while it's hidden behind another
+  // tab, not the explored city's under searched words, nor the trip's under either
+  const isFocused = useIsFocused();
+  const showsCity = isFocused && textSearch === null;
+  const explore = useExploreCity(trip?._id ?? null, area, mapRef, showsCity);
+  const { exploring } = explore;
+  const showsTrip = showsCity && exploring === null;
+  const suggestions = useNearbyPlaces(area, trip?._id, kind, showsTrip, savedIds);
   const shown = textSearch ? search.results : exploring ? explore.suggestions : suggestions;
   const { filter, openNow } = usePlaceMode();
   const now = useNow();

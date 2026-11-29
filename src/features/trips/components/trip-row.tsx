@@ -13,11 +13,7 @@ export function TripRow({ trip, onPress }: { trip: TripSummary; onPress: () => v
       onPress={onPress}
       className="flex-row items-center gap-3 rounded-xl border border-border bg-card p-2 active:bg-accent"
     >
-      <PlacePhoto
-        photoName={trip.destinationPhotoName}
-        width={180}
-        className="size-14 rounded-lg"
-      />
+      <PlacePhoto photoName={trip.destinationPhotoName} className="size-14 rounded-lg" />
       <View className="flex-1 gap-0.5">
         <Text className="font-semibold" numberOfLines={1}>
           {trip.name}

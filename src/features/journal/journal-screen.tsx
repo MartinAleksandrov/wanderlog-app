@@ -133,7 +133,6 @@ function JournalPage({ trip, places }: Journal) {
                 photoName={
                   trip.destinationPhotoName ?? places.find((place) => place.photoName)?.photoName
                 }
-                width={800}
                 className="size-full"
                 iconClassName="size-12"
               />
@@ -208,7 +207,6 @@ function PlaceEntry({
         <PlacePhoto
           photoName={place.photoName}
           category={place.category}
-          width={180}
           className="size-14 rounded-lg"
         />
         <View className="flex-1 gap-0.5">
