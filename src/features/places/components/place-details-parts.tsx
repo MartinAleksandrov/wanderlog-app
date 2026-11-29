@@ -23,12 +23,7 @@ export function PhotoStrip({ photoNames, category }: { photoNames: string[]; cat
 
   if (photoNames.length === 0) {
     return (
-      <PlacePhoto
-        category={category}
-        width={800}
-        className="h-48 w-full rounded-2xl"
-        iconClassName="size-14"
-      />
+      <PlacePhoto category={category} className="h-48 w-full rounded-2xl" iconClassName="size-14" />
     );
   }
   return (
@@ -38,14 +33,14 @@ export function PhotoStrip({ photoNames, category }: { photoNames: string[]; cat
       keyExtractor={(name) => name}
       showsHorizontalScrollIndicator={false}
       initialNumToRender={2}
-      windowSize={3}
+      windowSize={2}
       contentContainerClassName="gap-2"
-      renderItem={({ item }) => (
+      renderItem={({ item, index }) => (
         <View style={{ width: photoWidth }}>
           <PlacePhoto
             photoName={item}
+            index={index}
             category={category}
-            width={900}
             className="h-52 w-full rounded-2xl"
           />
         </View>

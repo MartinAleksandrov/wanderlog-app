@@ -8,6 +8,7 @@ import { useNow } from '@/lib/use-now';
 import { cn } from '@/lib/utils';
 import type { PlaceKind } from '@convex/schema';
 import { useRouter } from 'expo-router';
+import { useIsFocused } from 'expo-router/react-navigation';
 import { ChevronDownIcon, ExpandIcon } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
@@ -60,7 +61,8 @@ export function PlacesScreen() {
   const { mode, setKind, filter, setFilterId, openNow, setOpenNow } = usePlaceMode();
   const { trip, area, saved, suggestions, searchArea } = useTripPlaces();
   const savedIds = new Set(saved?.flatMap((place) => place.providerPlaceId ?? []));
-  const more = useMorePlaces(area, trip?._id, mode.kind, savedIds);
+  const isFocused = useIsFocused();
+  const more = useMorePlaces(area, trip?._id, mode.kind, savedIds, isFocused);
   const { add, confirmRemove } = usePlaceActions(trip?._id, mode.kind);
   const location = useMyLocation();
   const distanceTo = useDistanceTo(area);

@@ -69,7 +69,6 @@ export function StopRow({
       <PlacePhoto
         photoName={place.photoName}
         category={place.category}
-        width={200}
         className={cn('size-14 rounded-xl', stop.done && 'opacity-50')}
       />
       <View className="flex-1 gap-0.5">

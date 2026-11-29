@@ -22,7 +22,6 @@ export function ActiveTripCard({ trip, today, onDelete }: ActiveTripCardProps) {
     <View className="overflow-hidden rounded-xl border border-border bg-card">
       <PlacePhoto
         photoName={trip.destinationPhotoName}
-        width={900}
         className="h-40 w-full"
         iconClassName="size-14"
       />

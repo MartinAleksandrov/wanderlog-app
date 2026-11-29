@@ -48,6 +48,9 @@ const queryClient = new QueryClient({
   }),
   defaultOptions: {
     queries: {
+      // Google's answers stay for a day after the last screen showing them is gone. The default,
+      // 5 minutes, paid Google again for a side, a place or a search looked at a bit earlier.
+      gcTime: 24 * 60 * 60_000,
       retry: (failureCount, error) => !(error instanceof ConvexError) && failureCount < 1,
     },
   },

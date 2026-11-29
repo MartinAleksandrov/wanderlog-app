@@ -1,8 +1,7 @@
+import { useDestinationDetails } from '@/features/trips';
 import { showError } from '@/lib/error-message';
-import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import type { DestinationSuggestion } from '@convex/googlePlaces';
-import { useAction } from 'convex/react';
 import { useRouter } from 'expo-router';
 import { useState, type RefObject } from 'react';
 import { Keyboard } from 'react-native';
@@ -26,9 +25,11 @@ export function useExploreCity(
   tripId: Id<'trips'> | null,
   tripArea: SearchArea | null,
   mapRef: RefObject<MapView | null>,
+  // False while the map wouldn't show an explored city's places (see useNearbyPlaces)
+  isShown: boolean,
 ) {
   const router = useRouter();
-  const getDestinationDetails = useAction(api.googlePlaces.destinationDetails);
+  const getDestinationDetails = useDestinationDetails();
   const [explore, setExplore] = useState<Exploration | null>(null);
   // True while finding out where a picked city is (about a second), so the search bar can show
   // a spinner instead of looking frozen
@@ -36,14 +37,14 @@ export function useExploreCity(
   const exploring = explore !== null && explore.tripId === tripId ? explore : null;
   // The explored city's sights, sweet spots or restaurants, whichever side is switched on
   const { kind } = usePlaceMode();
-  const suggestions = useNearbyPlaces(exploring?.area ?? null, 'explore', kind);
+  const suggestions = useNearbyPlaces(exploring?.area ?? null, 'explore', kind, isShown);
 
   async function start(destination: DestinationSuggestion) {
     Keyboard.dismiss();
     setIsLocating(true);
     // No `finally`: the React Compiler can't optimize it yet, so both paths reset the spinner
     try {
-      const details = await getDestinationDetails({ placeId: destination.placeId });
+      const details = await getDestinationDetails(destination.placeId);
       const area = cityArea(details.coordinates);
       setExplore({ tripId, destination, photoName: details.photoName, area });
       setIsLocating(false);

@@ -44,19 +44,21 @@ export function MapSearchResults({
   const [debouncedQuery] = useDebounce(typed, 350);
   const { center, widthMeters, heightMeters } = near;
 
-  // Cached per text and map area (typing back to "Lis" is free), and late answers for text the
-  // user has already changed are ignored
+  // Cached per text and roughly where the map looks (typing back to "Lis" is free), and late
+  // answers for text the user has already changed are ignored. Roughly: the area only decides
+  // which places come first, so a map that moved a little (about 1 km, or a small zoom) doesn't
+  // pay for the same words again.
   const suggestions = useCachedQuery({
     queryKey: [
       'map-search',
       debouncedQuery,
-      center.latitude,
-      center.longitude,
-      widthMeters,
-      heightMeters,
+      center.latitude.toFixed(2),
+      center.longitude.toFixed(2),
+      Math.round(Math.log2(widthMeters)),
     ],
+    // `typed` too: just after the box is emptied, the debounced text is still the old one
     queryFn:
-      debouncedQuery.length >= 2
+      typed.length >= 2 && debouncedQuery.length >= 2
         ? () => searchMap({ query: debouncedQuery, near: { center, widthMeters, heightMeters } })
         : skipToken,
     staleTime: Infinity,

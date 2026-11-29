@@ -397,10 +397,8 @@ function SavedTag({ mode }: { mode: PlaceMode }) {
 // The place's photos side by side; swipe for more. Only photos near the screen are loaded, so
 // photos nobody swipes to aren't requested (each one is a paid Google request).
 //
-// The first photo is asked for 900 px wide, like the places list's cards and the single photo
-// below, so it's the same address the phone has cached: a place already seen in the list, or
-// whose stored photo showed while Google's details loaded, costs no second request for it. The
-// rest are small (480 px), since nothing else shows them.
+// Each photo says its position, which with the place is what it's cached by (see
+// placePhotoSource): a photo already seen in the list or the details sheet isn't requested again.
 function PhotoRow({ photoNames, category }: { photoNames: string[]; category?: string }) {
   // One photo (or none: an icon for the kind of place) fills the card's width
   if (photoNames.length <= 1) {
@@ -408,7 +406,6 @@ function PhotoRow({ photoNames, category }: { photoNames: string[]; category?: s
       <PlacePhoto
         photoName={photoNames[0]}
         category={category}
-        width={900}
         className="h-28 w-full rounded-2xl"
         iconClassName="size-10"
       />
@@ -421,13 +418,13 @@ function PhotoRow({ photoNames, category }: { photoNames: string[]; category?: s
       keyExtractor={(name) => name}
       showsHorizontalScrollIndicator={false}
       initialNumToRender={3}
-      windowSize={3}
+      windowSize={2}
       contentContainerClassName="gap-2"
       renderItem={({ item, index }) => (
         <PlacePhoto
           photoName={item}
+          index={index}
           category={category}
-          width={index === 0 ? 900 : 480}
           className="h-28 w-40 rounded-2xl"
         />
       )}

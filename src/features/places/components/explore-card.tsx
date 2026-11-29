@@ -19,7 +19,7 @@ type ExploreCardProps = {
 export function ExploreCard({ name, region, photoName, onPlanTrip, onClose }: ExploreCardProps) {
   return (
     <View className="flex-row items-center gap-3 rounded-2xl border border-border bg-background p-2 shadow-md">
-      <PlacePhoto photoName={photoName} width={160} className="size-12 rounded-xl" />
+      <PlacePhoto photoName={photoName} className="size-12 rounded-xl" />
       <View className="flex-1">
         <Text className="font-semibold" numberOfLines={1}>
           {name}
