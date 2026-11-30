@@ -8,9 +8,12 @@ import {
   StarIcon,
   type LucideIcon,
 } from 'lucide-react-native';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
+import type Animated from 'react-native-reanimated';
+import type { AnimatedRef } from 'react-native-reanimated';
 import type { PlaceSort } from '../place-ranking';
 import type { PlaceMode } from '../place-modes';
+import { ChipRow } from './chip-row';
 import { Chip } from './filter-chips';
 
 type SortOption = {
@@ -52,6 +55,8 @@ type SortChipsProps = {
   // Closest is offered only in the city, where the phone's distance to each place is known
   isInCity: boolean;
   onChange: (sort: PlaceSort) => void;
+  // Passed to the row (see chip-row.tsx)
+  rowRef: AnimatedRef<Animated.View>;
   className?: string;
   contentClassName?: string;
 };
@@ -64,17 +69,13 @@ export function SortChips({
   sort,
   isInCity,
   onChange,
+  rowRef,
   className,
   contentClassName,
 }: SortChipsProps) {
   const options = SORTS.filter((option) => option !== 'distance' || isInCity);
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      className={cn('grow-0', className)}
-      contentContainerClassName={cn('items-center gap-2', contentClassName)}
-    >
+    <ChipRow rowRef={rowRef} className={className} contentClassName={contentClassName}>
       <Icon as={ArrowDownWideNarrowIcon} className="size-4 text-muted-foreground" />
       <Text className="text-sm text-muted-foreground">Sort</Text>
       {options.map((option) => (
@@ -87,7 +88,7 @@ export function SortChips({
           onPress={() => onChange(option)}
         />
       ))}
-    </ScrollView>
+    </ChipRow>
   );
 }
 

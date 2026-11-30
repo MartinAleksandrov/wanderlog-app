@@ -19,7 +19,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeInLeft, FadeInRight, LayoutAnimationConfig } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackToTopButton } from './components/back-to-top-button';
@@ -35,12 +35,13 @@ import { usePlaceMode } from './place-mode-context';
 import type { PlaceMode } from './place-modes';
 import type { PlaceSort } from './place-ranking';
 import { FEW_PLACES, widerSearchArea } from './map-area';
-import { sideAfterSwipe, stepBetween } from './side-swipe';
+import { stepBetween } from './side-swipe';
 import { useTripPlaces } from './trip-places';
 import { useDistanceTo } from './use-distance';
 import { useMorePlaces } from './use-more-places';
 import { usePlaceActions } from './use-place-actions';
 import { usePlaceLists, type Row } from './use-place-lists';
+import { useSideSwipe } from './use-side-swipe';
 
 // "Back to top" shows once the list is scrolled this far down (in dp): past the banner, the chips
 // and a card or two
@@ -121,9 +122,9 @@ export function PlacesScreen() {
     <View className="flex-1 bg-background">
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <ModeSwitch kind={mode.kind} onChange={setKind} className="mt-4 mb-1" />
-        {/* The swipe works anywhere on the list. Scrolling it up or down, or scrolling the chips
-            sideways, takes over the touch first, so those keep working as before. */}
-        <GestureDetector gesture={swipe}>
+        {/* The swipe works anywhere on the list. Scrolling it up or down takes over the touch
+            first, and it never starts on a chip row (see use-side-swipe.ts). */}
+        <GestureDetector gesture={swipe.gesture}>
           <View className="flex-1 overflow-hidden">
             {/* A new view for each side (the key), so the list starts at the top and fades in
                 from the side it came from: from the right when moving on, from the left when
@@ -165,6 +166,7 @@ export function PlacesScreen() {
                         filters={filters}
                         onSelect={setFilterId}
                         onOpenNowChange={setOpenNow}
+                        rowRef={swipe.filterRowRef}
                         // Full width, so the chips scroll from edge to edge
                         className="-mx-4"
                         contentClassName="px-4 py-1"
@@ -175,6 +177,7 @@ export function PlacesScreen() {
                           sort={sort}
                           isInCity={isInCity}
                           onChange={setSort}
+                          rowRef={swipe.sortRowRef}
                           className="-mx-4"
                           contentClassName="px-4 py-1"
                         />
@@ -232,25 +235,6 @@ export function PlacesScreen() {
       </SafeAreaView>
     </View>
   );
-}
-
-// The sideways swipe on the list. It starts only once the finger has moved 24 dp sideways, and
-// gives up when it moves 16 dp up or down first, so scrolling the list isn't taken for a swipe.
-// When the finger lifts, sideAfterSwipe decides whether it was far or fast enough to switch.
-// runOnJS: the callback changes React state, so it runs on the JS thread instead of the UI
-// thread (where Gesture Handler runs callbacks by default, for animations).
-function useSideSwipe(kind: PlaceKind, setKind: (kind: PlaceKind) => void) {
-  return usePanGesture({
-    activeOffsetX: [-24, 24],
-    failOffsetY: [-16, 16],
-    runOnJS: true,
-    onDeactivate: (event) => {
-      // Canceled: something else took the touch (the list or the chips started scrolling)
-      if (event.canceled) return;
-      const next = sideAfterSwipe(kind, event.translationX, event.velocityX);
-      if (next !== kind) setKind(next);
-    },
-  });
 }
 
 // Which way the side shown now came from (1: a later side, -1: an earlier one), so its list fades

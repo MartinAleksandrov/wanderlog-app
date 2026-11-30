@@ -2,9 +2,12 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { ClockIcon, type LucideIcon } from 'lucide-react-native';
-import { FlatList, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import type Animated from 'react-native-reanimated';
+import type { AnimatedRef } from 'react-native-reanimated';
 import { chipCounts, type FilterablePlace, type PlaceFilters } from '../place-filters';
 import type { PlaceMode } from '../place-modes';
+import { ChipRow } from './chip-row';
 
 type FilterChipsProps = {
   mode: PlaceMode;
@@ -13,6 +16,8 @@ type FilterChipsProps = {
   filters: PlaceFilters;
   onSelect: (id: string | null) => void;
   onOpenNowChange: (openNow: boolean) => void;
+  // Passed to the row (see chip-row.tsx)
+  rowRef: AnimatedRef<Animated.View>;
   className?: string;
   contentClassName?: string;
 };
@@ -26,6 +31,7 @@ export function FilterChips({
   filters,
   onSelect,
   onOpenNowChange,
+  rowRef,
   className,
   contentClassName,
 }: FilterChipsProps) {
@@ -34,33 +40,22 @@ export function FilterChips({
   if (places.length === 0) return null;
 
   return (
-    <FlatList
-      horizontal
-      data={counts.kinds}
-      keyExtractor={({ filter }) => filter.id}
-      // Re-render the chips when the picked one changes
-      extraData={filters}
-      showsHorizontalScrollIndicator={false}
-      className={cn('grow-0', className)}
-      contentContainerClassName={cn('gap-2', contentClassName)}
-      ListHeaderComponent={
-        <View className="flex-row gap-2">
-          <OpenNowChip
-            count={counts.open}
-            isOn={filters.openNow}
-            onPress={() => onOpenNowChange(!filters.openNow)}
-          />
-          <View className="my-1.5 w-px bg-border" />
-          <Chip
-            mode={mode}
-            label="All"
-            isSelected={filters.filter === null}
-            onPress={() => onSelect(null)}
-          />
-        </View>
-      }
-      renderItem={({ item: { filter, count } }) => (
+    <ChipRow rowRef={rowRef} className={className} contentClassName={contentClassName}>
+      <OpenNowChip
+        count={counts.open}
+        isOn={filters.openNow}
+        onPress={() => onOpenNowChange(!filters.openNow)}
+      />
+      <View className="h-5 w-px bg-border" />
+      <Chip
+        mode={mode}
+        label="All"
+        isSelected={filters.filter === null}
+        onPress={() => onSelect(null)}
+      />
+      {counts.kinds.map(({ filter, count }) => (
         <Chip
+          key={filter.id}
           mode={mode}
           icon={filter.icon}
           label={filter.label}
@@ -68,8 +63,8 @@ export function FilterChips({
           isSelected={filter.id === filters.filter?.id}
           onPress={() => onSelect(filter.id === filters.filter?.id ? null : filter.id)}
         />
-      )}
-    />
+      ))}
+    </ChipRow>
   );
 }
 
