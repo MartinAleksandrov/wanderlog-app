@@ -13,7 +13,7 @@ import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-qu
 import { ConvexReactClient, useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { ConvexProviderWithClerk } from 'convex/react-clerk';
 import { ConvexError } from 'convex/values';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { ThemeProvider } from 'expo-router/react-navigation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -134,6 +134,13 @@ function RootNavigator() {
   // away the moment they restore it. null while signed out.
   const me = useQuery(api.users.me);
   const suspended = isAuthenticated && me?.suspended === true;
+
+  // The cover is a plain view over the navigator, but sheets and modals (place details, add
+  // stops, new trip, a booking) are native screens: iOS may draw them above it, where they'd stay
+  // visible and tappable. So they're closed the moment the account is suspended, back to the tabs.
+  useEffect(() => {
+    if (suspended && router.canDismiss()) router.dismissAll();
+  }, [suspended]);
 
   useEffect(() => {
     if (!isLoading) void SplashScreen.hideAsync();

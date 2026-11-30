@@ -70,6 +70,12 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
         title="Google requests"
         description={`Paid requests to Google Places, the last 7 days (UTC): ${formatNumber(requestsThisWeek)} in all. Map photos aren't counted.`}
       >
+        {requests.capped ? (
+          <Text variant="muted">
+            Too many to count them all: older days and the totals may be lower than they really
+            were.
+          </Text>
+        ) : null}
         <Card className="gap-0 p-4">
           <RequestsChart days={requests.byDay} />
         </Card>

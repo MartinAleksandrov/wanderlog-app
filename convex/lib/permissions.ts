@@ -9,9 +9,9 @@ import type { MutationCtx, QueryCtx } from '../_generated/server';
 //
 // A suspended account (users.suspendedAt set by an admin) is turned away here, so every query,
 // mutation and Google Places search refuses it without checking itself: queries see a signed-out
-// caller, mutations and searches throw. (Not the /place-photo route in http.ts, which has no
-// sign-in at all: see KNOWN_ISSUES.md.) Live queries read the users row, so they re-run the moment an admin suspends
-// someone, and the app empties at once.
+// caller, mutations and searches throw. (The /place-photo route in http.ts gets no sign-in token
+// and checks a photo token instead: users.mayLoadPhotos.) Live queries read the users row, so
+// they re-run the moment an admin suspends someone, and the app empties at once.
 
 type TripRole = Doc<'tripMembers'>['role'];
 

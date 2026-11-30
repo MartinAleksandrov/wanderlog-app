@@ -8,9 +8,13 @@ const PHOTO_WIDTH = 900;
 // URL of a Google place photo through our backend's photo route (convex/http.ts), which adds
 // the API key on the server.
 //
-// expo-image caches by this URL, so a photo is reused only while Google's name for it is the
-// same. Don't cache it by anything more lasting (a `cacheKey` of the place ID, say): Google's
-// terms don't allow keeping photos beyond their names, and breaking them risks the API key.
-export function placePhotoUrl(photoName: string): string {
-  return `${env.convexSiteUrl}/place-photo?name=${encodeURIComponent(photoName)}&width=${PHOTO_WIDTH}`;
+// `photoToken` (from users.me) tells the route who is asking.
+//
+// expo-image caches by this URL, so a photo is reused only while Google's name for it (and the
+// signed-in user) is the same. Don't cache it by anything more lasting (a `cacheKey` of the
+// place ID, say): Google's terms don't allow keeping photos beyond their names, and breaking
+// them risks the API key.
+export function placePhotoUrl(photoName: string, photoToken: string): string {
+  const query = `name=${encodeURIComponent(photoName)}&width=${PHOTO_WIDTH}`;
+  return `${env.convexSiteUrl}/place-photo?${query}&token=${encodeURIComponent(photoToken)}`;
 }
