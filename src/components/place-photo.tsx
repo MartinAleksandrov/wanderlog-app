@@ -2,6 +2,8 @@ import { Icon } from '@/components/ui/icon';
 import { placeIcon } from '@/lib/place-icon';
 import { placePhotoUrl } from '@/lib/place-photo-url';
 import { cn } from '@/lib/utils';
+import { api } from '@convex/_generated/api';
+import { useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -26,6 +28,9 @@ export function PlacePhoto({ photoName, category, className, iconClassName }: Pl
   // The name that failed to load, so a different photo gets a fresh try
   const [failedName, setFailedName] = useState<string | null>(null);
   const showPhoto = photoName !== undefined && photoName !== failedName;
+  // The photo route needs it. Every photo asks, but Convex keeps one subscription for them all,
+  // and the root layout has it loaded already. Until it's there, the box stays empty.
+  const photoToken = useQuery(api.users.me)?.photoToken;
 
   return (
     <View
@@ -35,18 +40,18 @@ export function PlacePhoto({ photoName, category, className, iconClassName }: Pl
         className,
       )}
     >
-      {showPhoto ? (
+      {!showPhoto ? (
+        <Icon as={placeIcon(category)} className={cn('size-7 text-orange-500', iconClassName)} />
+      ) : photoToken !== undefined ? (
         <Image
-          source={{ uri: placePhotoUrl(photoName) }}
+          source={{ uri: placePhotoUrl(photoName, photoToken) }}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           cachePolicy="memory-disk"
           transition={150}
           onError={() => setFailedName(photoName)}
         />
-      ) : (
-        <Icon as={placeIcon(category)} className={cn('size-7 text-orange-500', iconClassName)} />
-      )}
+      ) : null}
     </View>
   );
 }

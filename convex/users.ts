@@ -1,6 +1,6 @@
 import { v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
-import { mutation, query, type MutationCtx } from './_generated/server';
+import { internalQuery, mutation, query, type MutationCtx } from './_generated/server';
 import { getUserRow, profileFromIdentity, requireUser } from './lib/permissions';
 import { deviceInfo, type DeviceInfo } from './schema';
 
@@ -21,6 +21,10 @@ export const store = mutation({
 
     const user = await requireUser(ctx);
     await refreshProfile(ctx, user);
+    // Once per user: every photo address holds it, so a new one would download every photo again
+    if (user.photoToken === undefined) {
+      await ctx.db.patch('users', user._id, { photoToken: crypto.randomUUID() });
+    }
     if (device !== undefined) await recordDevice(ctx, user._id, device);
     return user._id;
   },
@@ -72,7 +76,8 @@ async function recordDevice(ctx: MutationCtx, userId: Id<'users'>, device: Devic
 // The account screen's data from our backend: the app role and how many trips the user is in.
 // Name, email and photo come from Clerk on the device, which always has the latest values.
 // `suspended` makes the app swap everything for the "Your account was suspended" screen; it's
-// live, so it happens the moment an admin suspends the account.
+// live, so it happens the moment an admin suspends the account. `photoToken` goes into the
+// app's photo addresses (see mayLoadPhotos).
 // null while signed out or before `store` has run.
 export const me = query({
   args: {},
@@ -88,6 +93,21 @@ export const me = query({
       role: user.role,
       tripCount: memberships.length,
       suspended: user.suspendedAt !== undefined,
+      photoToken: user.photoToken,
     };
+  },
+});
+
+// For the /place-photo route (convex/http.ts): does this token belong to a user who isn't
+// suspended? Internal, so only our backend can ask. Asked on every request, so a suspension
+// stops the photos at once.
+export const mayLoadPhotos = internalQuery({
+  args: { photoToken: v.string() },
+  handler: async (ctx, { photoToken }) => {
+    const user = await ctx.db
+      .query('users')
+      .withIndex('by_photo_token', (q) => q.eq('photoToken', photoToken))
+      .unique();
+    return user !== null && user.suspendedAt === undefined;
   },
 });

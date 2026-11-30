@@ -42,9 +42,11 @@ export const dashboard = query({
         ctx.db.query('trips').take(ADMIN_COUNT_LIMIT),
         ctx.db.query('places').take(ADMIN_COUNT_LIMIT),
         ctx.db.query('bookings').take(ADMIN_COUNT_LIMIT),
+        // Newest first: past the limit it's the oldest days that go uncounted, never today
         ctx.db
           .query('googleRequests')
           .withIndex('by_day', (q) => q.gte('day', firstChartDay))
+          .order('desc')
           .take(ADMIN_COUNT_LIMIT),
       ],
     );
@@ -85,6 +87,8 @@ export const dashboard = query({
       },
       content: { trips: trips.length, places: places.length, bookings: bookings.length },
       requests: {
+        // The read stopped at the limit: the older days (and each user's week) may be too low
+        capped: requestCounts.length === ADMIN_COUNT_LIMIT,
         byDay: chartDays.map((day) => ({ day, count: requestsOnDay.get(day) ?? 0 })),
         byKind: REQUEST_KINDS.map((kind) => ({ kind, count: requestsOfKind.get(kind) ?? 0 })).sort(
           (a, b) => b.count - a.count,

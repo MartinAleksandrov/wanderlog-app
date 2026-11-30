@@ -192,9 +192,16 @@ export default defineSchema({
     suspendedAt: v.optional(v.number()),
     // When an admin deleted the person's trips and devices (the account stays suspended)
     dataDeletedAt: v.optional(v.number()),
+    // A random secret the app puts in its photo addresses, so the /place-photo route
+    // (convex/http.ts) knows who is asking: an <Image> doesn't send the sign-in token. Made by
+    // users.store; only its owner is ever sent it (users.me).
+    photoToken: v.optional(v.string()),
     // No "last seen" here: every query reads this row, so a change to it re-runs all of the
     // user's live queries. Last seen is on their devices instead.
-  }).index('by_clerk_user_id', ['clerkUserId']),
+  })
+    .index('by_clerk_user_id', ['clerkUserId'])
+    // "Whose photo request is this?"
+    .index('by_photo_token', ['photoToken']),
 
   // The phones someone has used the app on. One row per user and phone model: an OS update or a
   // reinstall updates the same row. Written by users.store on every app start and every return
