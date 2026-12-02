@@ -49,4 +49,24 @@ http.route({
   }),
 });
 
+// GET /booking-document?id=<document ID>, with the app's Convex sign-in token in an
+// "Authorization: Bearer …" header. Sends a booking's file (a ticket, a hotel confirmation) to a
+// member of its trip. Not a plain storage link: whoever holds one of those can download the file,
+// and tickets carry names and booking codes. 404 both for missing files and other people's, so
+// the route doesn't tell them apart.
+http.route({
+  path: '/booking-document',
+  method: 'GET',
+  handler: httpAction(async (ctx, request) => {
+    const documentId = new URL(request.url).searchParams.get('id') ?? '';
+    const document = await ctx.runQuery(internal.bookingDocuments.forDownload, { documentId });
+    const file = document && (await ctx.storage.get(document.storageId));
+    if (!document || !file) return new Response('Not found', { status: 404 });
+
+    return new Response(file, {
+      headers: { 'Content-Type': document.contentType, 'Cache-Control': 'private, no-store' },
+    });
+  }),
+});
+
 export default http;

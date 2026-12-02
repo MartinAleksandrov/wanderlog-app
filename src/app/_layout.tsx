@@ -1,6 +1,7 @@
 import '@/global.css';
 
 import { SignOutButton, SigningInScreen, SuspendedScreen } from '@/features/auth';
+import { deleteBookingFilesOnPhone } from '@/features/bookings';
 import { DEVICE_INFO } from '@/lib/device-info';
 import { env } from '@/lib/env';
 import { installGlobalErrorHandler, reportError } from '@/lib/error-reporting';
@@ -145,6 +146,15 @@ function RootNavigator() {
   useEffect(() => {
     if (!isLoading) void SplashScreen.hideAsync();
   }, [isLoading]);
+
+  // Signed out, however it happened: the Sign out button, a session that expired or was ended on
+  // another device, or one that ended while the app was closed (checked on every start). The
+  // booking files kept on this phone carry names and booking codes, so they're deleted before
+  // anyone else signs in. isSignedIn is undefined until Clerk has loaded, so this never runs on a
+  // start where Clerk can't tell yet (offline).
+  useEffect(() => {
+    if (isSignedIn === false) deleteBookingFilesOnPhone();
+  }, [isSignedIn]);
 
   // After every sign-in, make sure the backend has this person's users row, so trips can point
   // to it, and note which phone they're on (the admin dashboard's "last seen" and devices).

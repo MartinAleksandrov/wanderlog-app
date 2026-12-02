@@ -1,6 +1,6 @@
 // Text length limits, shared by the backend (which enforces them) and the app (which stops the
-// user typing past them). Plain constants with no imports, so the app can bundle this file
-// without pulling in any server code.
+// user typing past them). Plain constants (and one check) with no imports, so the app can bundle
+// this file without pulling in any server code.
 
 export const TRIP_NAME_MAX_LENGTH = 60;
 export const TRIP_NOTES_MAX_LENGTH = 2000;
@@ -22,6 +22,23 @@ export const BOOKING_NOTES_MAX_LENGTH = 2000;
 export const BOOKING_URL_MAX_LENGTH = 2000;
 // The highest price a booking can have, in cents: 1,000,000 in any currency
 export const BOOKING_PRICE_MAX_CENTS = 100_000_000;
+
+// Files on a booking (tickets, confirmations). 10 MB fits any boarding pass or hotel PDF and
+// stays well under the 20 MB a Convex HTTP response may carry (the download route).
+export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
+export const DOCUMENTS_PER_BOOKING_MAX = 10;
+// What can be attached: PDFs and photos or screenshots. The picker offers only these, and the
+// backend checks the stored file's type again.
+export const DOCUMENT_TYPES = ['application/pdf', 'image/*'];
+
+// Whether a file of this type can be attached: the one check for both the app (before uploading)
+// and the backend (on what storage received). Not SVG: it's a text format that can carry scripts,
+// and no ticket comes as one.
+export function isDocumentType(contentType: string | undefined): boolean {
+  if (contentType === undefined) return false;
+  if (contentType === 'application/pdf') return true;
+  return contentType.startsWith('image/') && contentType !== 'image/svg+xml';
+}
 
 // The admin dashboard counts users, trips, places and the like by reading the rows: Convex keeps
 // no running counts. It reads at most this many per table, which keeps the dashboard's one query

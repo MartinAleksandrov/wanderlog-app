@@ -7,6 +7,7 @@ import { v, type Infer } from 'convex/values';
 //     │                         │         ▲ (place items point to a place)
 //     ├──< devices              ├──< itineraryItems
 //     └──< googleRequests       └──< bookings (hotels, flights, transport, activities)
+//                                       └──< bookingDocuments (tickets, confirmations: PDF or image)
 //
 // "A ──< B" means one A has many Bs, and each B stores its A's ID (v.id('a')).
 // Convex adds _id and _creationTime to every document automatically.
@@ -322,4 +323,28 @@ export default defineSchema({
   )
     // A trip's bookings in time order. A missing start time sorts first in its day.
     .index('by_trip_and_start', ['tripId', 'startDate', 'startTime']),
+
+  // Files attached to a booking: a boarding pass, a train ticket, a hotel confirmation. The bytes
+  // are in Convex file storage (the _storage system table); this row says which booking they
+  // belong to. Uploaded and listed in convex/bookingDocuments.ts, downloaded through the
+  // /booking-document route in convex/http.ts.
+  bookingDocuments: defineTable({
+    // The booking's trip too, so deleting a trip finds its files with one index lookup
+    tripId: v.id('trips'),
+    bookingId: v.id('bookings'),
+    addedBy: v.id('users'),
+    storageId: v.id('_storage'),
+    // The file's name as picked on the phone, e.g. 'Boarding pass SOF-MUC.pdf'
+    name: v.string(),
+    // 'application/pdf' or an image type such as 'image/jpeg', and the size in bytes. Copied
+    // from the stored file when it's added, so the app can show them without asking storage.
+    contentType: v.string(),
+    size: v.number(),
+  })
+    // A booking's files, oldest first
+    .index('by_booking', ['bookingId'])
+    // A trip's files: the bookings screen shows them under each booking
+    .index('by_trip', ['tripId'])
+    // "Is this stored file attached already?", so one file is never attached twice
+    .index('by_storage', ['storageId']),
 });
