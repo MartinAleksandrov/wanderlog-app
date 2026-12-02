@@ -7,7 +7,9 @@ import type { BookingType } from '@convex/schema';
 import { useQuery } from 'convex/react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { TicketsIcon } from 'lucide-react-native';
+import { useEffect } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { pruneTripCopies } from './booking-documents';
 import { BOOKING_KINDS, BOOKING_TYPE_ORDER } from './booking-kinds';
 import { totalPrice, type Booking } from './booking-format';
 import { BookingCard } from './components/booking-card';
@@ -21,6 +23,15 @@ export function BookingsScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const trip = useQuery(api.trips.get, { tripId });
   const bookings = useQuery(api.bookings.listForTrip, trip ? { tripId: trip._id } : 'skip');
+  const documents = useQuery(
+    api.bookingDocuments.listForTrip,
+    trip ? { tripId: trip._id } : 'skip',
+  );
+
+  // Files removed on another phone or by another member: their copies on this phone go too
+  useEffect(() => {
+    if (trip && documents) pruneTripCopies(trip._id, documents);
+  }, [trip, documents]);
 
   if (trip === null) {
     return (
@@ -29,7 +40,7 @@ export function BookingsScreen() {
       </View>
     );
   }
-  if (trip === undefined || bookings === undefined) {
+  if (trip === undefined || bookings === undefined || documents === undefined) {
     return <ActivityIndicator className="flex-1 bg-background" />;
   }
 
@@ -83,6 +94,7 @@ export function BookingsScreen() {
               <BookingCard
                 key={booking._id}
                 booking={booking}
+                documents={documents.filter((document) => document.bookingId === booking._id)}
                 onEdit={canEdit ? () => edit(booking) : undefined}
               />
             ))}

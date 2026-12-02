@@ -1,6 +1,7 @@
 import { ConvexError, v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { deleteDocuments } from './bookingDocuments';
 import { tripDayCount } from './itinerary';
 import { isCalendarDate } from './lib/dates';
 import { TRIP_MAX_DAYS, TRIP_NAME_MAX_LENGTH, TRIP_NOTES_MAX_LENGTH } from './lib/limits';
@@ -208,9 +209,9 @@ export const remove = mutation({
 
 // A trip and everything in it, with no permission check: the caller has done that (trips.remove,
 // and the admin's "Delete data"). Convex has no cascading deletes, so the trip's itinerary,
-// places, bookings and memberships are deleted here first.
+// places, bookings (with their files) and memberships are deleted here first.
 export async function deleteTripAndContents(ctx: MutationCtx, tripId: Id<'trips'>) {
-  const [items, places, bookings, members] = await Promise.all([
+  const [items, places, bookings, documents, members] = await Promise.all([
     ctx.db
       .query('itineraryItems')
       .withIndex('by_trip_and_day_and_order', (q) => q.eq('tripId', tripId))
@@ -224,6 +225,10 @@ export async function deleteTripAndContents(ctx: MutationCtx, tripId: Id<'trips'
       .withIndex('by_trip_and_start', (q) => q.eq('tripId', tripId))
       .collect(),
     ctx.db
+      .query('bookingDocuments')
+      .withIndex('by_trip', (q) => q.eq('tripId', tripId))
+      .collect(),
+    ctx.db
       .query('tripMembers')
       .withIndex('by_trip_and_user', (q) => q.eq('tripId', tripId))
       .collect(),
@@ -233,6 +238,7 @@ export async function deleteTripAndContents(ctx: MutationCtx, tripId: Id<'trips'
     ...places.map((place) => ctx.db.delete('places', place._id)),
     ...bookings.map((booking) => ctx.db.delete('bookings', booking._id)),
     ...members.map((member) => ctx.db.delete('tripMembers', member._id)),
+    deleteDocuments(ctx, documents),
   ]);
   await ctx.db.delete('trips', tripId);
 }

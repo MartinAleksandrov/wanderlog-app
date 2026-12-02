@@ -17,9 +17,11 @@ import {
   newDraft,
   type BookingDraft,
 } from './booking-draft';
+import { deleteLocalCopy, type BookingDocument } from './booking-documents';
 import type { Booking } from './booking-format';
 import { BOOKING_KINDS, BOOKING_TYPE_ORDER } from './booking-kinds';
 import { CommonFields, WhatFields, WhenFields } from './components/booking-fields';
+import { DocumentsAfterSave, DocumentsSection } from './components/booking-documents';
 
 type Trip = NonNullable<FunctionReturnType<typeof api.trips.get>>;
 
@@ -41,6 +43,12 @@ export function BookingFormScreen() {
     api.bookings.get,
     params.bookingId ? { bookingId: params.bookingId } : 'skip',
   );
+  // The trip's files, for this booking's "Tickets & documents". Live, so an added file shows up
+  // without leaving the form.
+  const documents = useQuery(
+    api.bookingDocuments.listForTrip,
+    booking ? { tripId: booking.tripId } : 'skip',
+  );
 
   if (trip === null) return <Message text="This trip no longer exists." />;
   if (booking === null) return <Message text="This booking no longer exists." />;
@@ -54,6 +62,7 @@ export function BookingFormScreen() {
     <BookingForm
       trip={trip}
       booking={booking ?? undefined}
+      documents={booking ? documents?.filter((d) => d.bookingId === booking._id) : undefined}
       initialDraft={
         booking ? draftFromBooking(booking) : newDraft(type, trip, params.currency ?? 'EUR')
       }
@@ -74,10 +83,13 @@ function Message({ text }: { text: string }) {
 function BookingForm({
   trip,
   booking,
+  documents,
   initialDraft,
 }: {
   trip: Trip;
   booking?: Booking;
+  // The booking's files; undefined while they load, and for a new booking
+  documents?: BookingDocument[];
   initialDraft: BookingDraft;
 }) {
   const router = useRouter();
@@ -117,7 +129,7 @@ function BookingForm({
     if (!booking) return;
     Alert.alert(
       `Delete this ${kind.noun}?`,
-      "Its details and booking code are deleted. This can't be undone.",
+      "Its details, booking code and files are deleted. This can't be undone.",
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -125,6 +137,8 @@ function BookingForm({
           style: 'destructive',
           onPress: () =>
             void removeBooking({ bookingId: booking._id })
+              // Its files are gone from the backend; their copies on this phone go too
+              .then(() => documents?.forEach(deleteLocalCopy))
               .then(() => router.back())
               .catch((error: unknown) => showError("Couldn't delete the booking", error)),
         },
@@ -142,6 +156,13 @@ function BookingForm({
       <WhatFields draft={draft} onChange={change} near={trip.destinationCoordinates} />
       <WhenFields draft={draft} onChange={change} />
       <CommonFields draft={draft} onChange={change} />
+      {booking === undefined ? (
+        <DocumentsAfterSave />
+      ) : documents === undefined ? (
+        <ActivityIndicator />
+      ) : (
+        <DocumentsSection booking={booking} documents={documents} />
+      )}
 
       <Button size="lg" disabled={isSaving} onPress={save}>
         {isSaving ? <ActivityIndicator /> : <Icon as={CheckIcon} />}

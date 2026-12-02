@@ -1,6 +1,7 @@
 import { ConvexError, v } from 'convex/values';
 import type { Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx } from './_generated/server';
+import { deleteDocuments, documentsOf } from './bookingDocuments';
 import { addDaysToDate, isCalendarDate, isClockTime } from './lib/dates';
 import {
   BOOKING_NOTES_MAX_LENGTH,
@@ -79,6 +80,8 @@ export const remove = mutation({
     // Already deleted, e.g. a double tap: nothing to do
     if ((await ctx.db.get('bookings', bookingId)) === null) return;
     await requireEditableBooking(ctx, bookingId);
+    // Its tickets and confirmations go with it
+    await deleteDocuments(ctx, await documentsOf(ctx, bookingId));
     await ctx.db.delete('bookings', bookingId);
   },
 });

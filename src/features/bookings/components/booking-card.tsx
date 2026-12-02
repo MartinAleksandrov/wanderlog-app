@@ -15,17 +15,22 @@ import {
   whenLabels,
   type Booking,
 } from '../booking-format';
+import type { BookingDocument } from '../booking-documents';
+import { DocumentButtons } from './booking-documents';
 import { ConfirmationCode } from './confirmation-code';
 
 type BookingCardProps = {
   booking: Booking;
+  // Its tickets and confirmations
+  documents: BookingDocument[];
   // Opens the edit form. Missing for viewers, who can only read.
   onEdit?: () => void;
 };
 
 // One booking with everything needed on the day: what and where, when it starts and ends, the
-// booking code to copy, and buttons to find it on the map, call or open its website.
-export function BookingCard({ booking, onEdit }: BookingCardProps) {
+// booking code to copy, its tickets to open, and buttons to find it on the map, call or open its
+// website.
+export function BookingCard({ booking, documents, onEdit }: BookingCardProps) {
   const labels = whenLabels(booking.type, booking.type === 'transport' ? booking.mode : undefined);
 
   return (
@@ -60,6 +65,7 @@ export function BookingCard({ booking, onEdit }: BookingCardProps) {
       {extras(booking) ? <Text variant="muted">{extras(booking)}</Text> : null}
 
       {booking.confirmationCode ? <ConfirmationCode code={booking.confirmationCode} /> : null}
+      <DocumentButtons documents={documents} />
       <BookingLinks booking={booking} />
       {booking.notes ? (
         <Text variant="muted" numberOfLines={4}>

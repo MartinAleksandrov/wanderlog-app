@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { deleteTripFilesOnPhone } from '@/features/bookings';
 import { showError } from '@/lib/error-message';
 import { useToday } from '@/lib/use-today';
 import { useUser } from '@clerk/expo';
@@ -51,9 +52,10 @@ export function HomeScreen() {
           text: 'Delete',
           style: 'destructive',
           onPress: () =>
-            void removeTrip({ tripId: trip._id }).catch((error: unknown) =>
-              showError("Couldn't delete the trip", error),
-            ),
+            void removeTrip({ tripId: trip._id })
+              // Its booking files are gone from the backend; their copies on this phone go too
+              .then(() => deleteTripFilesOnPhone(trip._id))
+              .catch((error: unknown) => showError("Couldn't delete the trip", error)),
         },
       ],
     );
